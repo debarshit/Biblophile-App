@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   FlatList,
+  Linking,
 } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { useTheme } from '../../../../contexts/ThemeContext';
@@ -42,14 +43,23 @@ export interface ArcCampaign {
   bookPhoto: string;
   bookDescription: string;
   format?: string;
+  amazonUrl?: string;
+  goodreadsUrl?: string;
+  storygraphUrl?: string;
 }
 
 export interface UserApplication {
   applicationId: number;
   campaignId: number;
   status: 'pending' | 'approved' | 'rejected';
-  reviewStatus: 'pending' | 'submitted' | 'overdue';
+  reviewStatus: 'pending' | 'submitted' | 'dnf' | 'overdue';
   reviewDueDate: string | null;
+  dnfReason?: string | null;
+  dnfSubmittedAt?: string | null;
+  externalReviewPlatform?: 'amazon' | 'goodreads' | 'storygraph' | 'bookbub' | 'other' | null;
+  externalReviewUrl?: string | null;
+  externalReviewStatus?: 'none' | 'submitted' | 'verified' | 'rejected';
+  externalReviewSubmittedAt?: string | null;
   title: string;
   bookName: string;
   bookPhoto: string;
@@ -86,7 +96,7 @@ const getDaysLeft = (endDate: string) => {
   return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
 };
 
-type ModalView = 'detail' | 'apply' | 'chat';
+type ModalView = 'detail' | 'apply' | 'chat' | 'dnf' | 'externalProof';
 
 const REVIEWER_EXPECTATIONS = [
   'Read the book before its publication date',
@@ -107,15 +117,30 @@ export default function ArcModal({ visible, onClose, arc, userApplication, showP
   const [applying, setApplying] = useState(false);
   const [applicationFeedback, setApplicationFeedback] = useState('');
 
+  // Local application state to reflect immediate changes (DNF, Proof)
+  const [localApp, setLocalApp] = useState<UserApplication | null>(userApplication || null);
+  useEffect(() => {
+    setLocalApp(userApplication || null);
+  }, [userApplication]);
+
+  const activeAppId = localApp?.applicationId;
+  const isApplied = Boolean(localApp);
+
+  // DNF State
+  const [dnfReason, setDnfReason] = useState('');
+  const [dnfLoading, setDnfLoading] = useState(false);
+
+  // External Review Proof State
+  const [proofPlatform, setProofPlatform] = useState<'amazon' | 'goodreads' | 'storygraph' | 'other'>('amazon');
+  const [proofUrl, setProofUrl] = useState('');
+  const [proofLoading, setProofLoading] = useState(false);
+
   // Chat state
   const [messages, setMessages] = useState<FeedbackMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
   const flatListRef = useRef<FlatList>(null);
-
-  const activeAppId = userApplication?.applicationId;
-  const isApplied = Boolean(userApplication);
 
   useEffect(() => {
     if (view === 'chat' && activeAppId) {
@@ -196,11 +221,92 @@ export default function ArcModal({ visible, onClose, arc, userApplication, showP
     analytics.track('arc_shared', { arc_id: arc.id });
   };
 
+  const handleOpenRetailUrl = (url?: string) => {
+    if (!url) return;
+    Linking.openURL(url).catch(() => {
+      Toast.show({ type: 'error', text1: 'Could not open link', position: 'bottom' });
+    });
+  };
+
+  const handleDnfSubmit = async () => {
+    if (!activeAppId) return;
+    if (!dnfReason.trim()) {
+      Toast.show({ type: 'error', text1: 'Please provide constructive feedback', position: 'bottom' });
+      return;
+    }
+    try {
+      setDnfLoading(true);
+      await instance.post(requests.markArcDnf(activeAppId), {
+        feedback: dnfReason.trim(),
+      });
+      analytics.track('arc_dnf_submitted', { arc_id: arc.id, app_id: activeAppId });
+      setLocalApp(prev => prev ? {
+        ...prev,
+        reviewStatus: 'dnf',
+        dnfReason: dnfReason.trim(),
+        dnfSubmittedAt: new Date().toISOString(),
+      } : prev);
+      Toast.show({
+        type: 'success',
+        text1: 'Marked as DNF',
+        text2: 'Thank you for your feedback! Your karma is protected. 🛡️',
+        position: 'bottom',
+      });
+      setView('detail');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to submit DNF feedback. Please try again.';
+      Toast.show({ type: 'error', text1: msg, position: 'bottom' });
+    } finally {
+      setDnfLoading(false);
+    }
+  };
+
+  const handleExternalProofSubmit = async () => {
+    if (!activeAppId) return;
+    if (!proofUrl.trim()) {
+      Toast.show({ type: 'error', text1: 'Please enter your review link', position: 'bottom' });
+      return;
+    }
+    if (!proofUrl.trim().startsWith('http://') && !proofUrl.trim().startsWith('https://')) {
+      Toast.show({ type: 'error', text1: 'Link must start with https:// or http://', position: 'bottom' });
+      return;
+    }
+    try {
+      setProofLoading(true);
+      await instance.post(requests.submitExternalReviewProof(activeAppId), {
+        platform: proofPlatform,
+        url: proofUrl.trim(),
+      });
+      analytics.track('arc_external_proof_submitted', { arc_id: arc.id, app_id: activeAppId, platform: proofPlatform });
+      setLocalApp(prev => prev ? {
+        ...prev,
+        externalReviewPlatform: proofPlatform,
+        externalReviewUrl: proofUrl.trim(),
+        externalReviewStatus: 'submitted',
+        externalReviewSubmittedAt: new Date().toISOString(),
+      } : prev);
+      Toast.show({
+        type: 'success',
+        text1: 'Review Proof Submitted! 🌟',
+        text2: 'Author will be notified to verify your external review.',
+        position: 'bottom',
+      });
+      setView('detail');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to submit review proof. Please try again.';
+      Toast.show({ type: 'error', text1: msg, position: 'bottom' });
+    } finally {
+      setProofLoading(false);
+    }
+  };
+
   const handleClose = () => {
     setView('detail');
     setApplicationFeedback('');
     setNewMessage('');
     setMessages([]);
+    setDnfReason('');
+    setProofUrl('');
     onClose();
   };
 
@@ -354,6 +460,173 @@ export default function ArcModal({ visible, onClose, arc, userApplication, showP
                   </TouchableOpacity>
                 </ScrollView>
               </>
+            ) : view === 'dnf' ? (
+              /* ─── DNF VIEW ─── */
+              <>
+                <View style={styles.header}>
+                  <TouchableOpacity onPress={() => setView('detail')} style={styles.iconBtn}>
+                    <AntDesign name="arrow-left" size={18} color={COLORS.primaryWhiteHex} />
+                  </TouchableOpacity>
+                  <View style={styles.headerCenter}>
+                    <Text style={styles.headerTitle}>Did Not Finish (DNF)</Text>
+                    <Text style={styles.headerSub}>{arc.bookName}</Text>
+                  </View>
+                  <TouchableOpacity onPress={handleClose} style={styles.iconBtn}>
+                    <AntDesign name="close" size={18} color={COLORS.primaryWhiteHex} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView
+                  contentContainerStyle={styles.applyScrollContent}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <View style={styles.karmaShieldNotice}>
+                    <Text style={styles.karmaShieldTitle}>🛡️ Karma Protection</Text>
+                    <Text style={styles.karmaShieldText}>
+                      DNF-ing is completely okay! Books aren't one-size-fits-all. Submitting constructive private feedback ensures you aren't marked overdue and protects your 80%+ Reviewer Karma standing for future ARC selections.
+                    </Text>
+                  </View>
+
+                  <Text style={styles.fieldLabel}>Private Constructive Feedback for Author</Text>
+                  <TextInput
+                    style={styles.textArea}
+                    placeholder="Share what didn't work for you (e.g. pacing, character development, genre mismatch, or tone). This is kept private between you and the author."
+                    placeholderTextColor={COLORS.primaryLightGreyHex}
+                    multiline
+                    numberOfLines={6}
+                    value={dnfReason}
+                    onChangeText={setDnfReason}
+                    maxLength={1000}
+                  />
+                  <Text style={styles.charCount}>{dnfReason.length}/1000</Text>
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, (!dnfReason.trim() || dnfLoading) && styles.btnDisabled]}
+                    onPress={handleDnfSubmit}
+                    disabled={!dnfReason.trim() || dnfLoading}
+                  >
+                    {dnfLoading ? (
+                      <ActivityIndicator size="small" color={COLORS.primaryWhiteHex} />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>Submit DNF & Protect Karma</Text>
+                    )}
+                  </TouchableOpacity>
+                </ScrollView>
+              </>
+            ) : view === 'externalProof' ? (
+              /* ─── EXTERNAL REVIEW PROOF VIEW ─── */
+              <>
+                <View style={styles.header}>
+                  <TouchableOpacity onPress={() => setView('detail')} style={styles.iconBtn}>
+                    <AntDesign name="arrow-left" size={18} color={COLORS.primaryWhiteHex} />
+                  </TouchableOpacity>
+                  <View style={styles.headerCenter}>
+                    <Text style={styles.headerTitle}>External Review Proof</Text>
+                    <Text style={styles.headerSub}>{arc.bookName}</Text>
+                  </View>
+                  <TouchableOpacity onPress={handleClose} style={styles.iconBtn}>
+                    <AntDesign name="close" size={18} color={COLORS.primaryWhiteHex} />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView
+                  contentContainerStyle={styles.applyScrollContent}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text style={styles.applySubtitle}>
+                    Cross-posting your review to Amazon, Goodreads, or StoryGraph makes a huge difference for author book launches and boosts your reviewer reputation!
+                  </Text>
+
+                  {/* Retail Links Helper */}
+                  {(arc.amazonUrl || arc.goodreadsUrl || arc.storygraphUrl) && (
+                    <View style={styles.externalLinksBox}>
+                      <Text style={styles.externalLinksTitle}>Author's Book Listings:</Text>
+                      <View style={styles.externalLinksRow}>
+                        {arc.amazonUrl ? (
+                          <TouchableOpacity
+                            style={styles.retailLinkBadge}
+                            onPress={() => handleOpenRetailUrl(arc.amazonUrl)}
+                          >
+                            <Feather name="external-link" size={12} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.retailLinkText}>Amazon</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {arc.goodreadsUrl ? (
+                          <TouchableOpacity
+                            style={styles.retailLinkBadge}
+                            onPress={() => handleOpenRetailUrl(arc.goodreadsUrl)}
+                          >
+                            <Feather name="external-link" size={12} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.retailLinkText}>Goodreads</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {arc.storygraphUrl ? (
+                          <TouchableOpacity
+                            style={styles.retailLinkBadge}
+                            onPress={() => handleOpenRetailUrl(arc.storygraphUrl)}
+                          >
+                            <Feather name="external-link" size={12} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.retailLinkText}>StoryGraph</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    </View>
+                  )}
+
+                  <Text style={styles.fieldLabel}>Platform</Text>
+                  <View style={styles.platformPillsRow}>
+                    {(['amazon', 'goodreads', 'storygraph', 'other'] as const).map(p => (
+                      <TouchableOpacity
+                        key={p}
+                        style={[
+                          styles.platformPill,
+                          proofPlatform === p && styles.platformPillActive,
+                        ]}
+                        onPress={() => setProofPlatform(p)}
+                      >
+                        <Text
+                          style={[
+                            styles.platformPillText,
+                            proofPlatform === p && styles.platformPillTextActive,
+                          ]}
+                        >
+                          {p === 'amazon'
+                            ? 'Amazon'
+                            : p === 'goodreads'
+                            ? 'Goodreads'
+                            : p === 'storygraph'
+                            ? 'StoryGraph'
+                            : 'Other'}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <Text style={styles.fieldLabel}>Link to your Review</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={`https://${proofPlatform === 'amazon' ? 'amazon.com/review/...' : proofPlatform === 'goodreads' ? 'goodreads.com/review/show/...' : '...'}`}
+                    placeholderTextColor={COLORS.primaryLightGreyHex}
+                    value={proofUrl}
+                    onChangeText={setProofUrl}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                  />
+
+                  <TouchableOpacity
+                    style={[styles.primaryBtn, (!proofUrl.trim() || proofLoading) && styles.btnDisabled]}
+                    onPress={handleExternalProofSubmit}
+                    disabled={!proofUrl.trim() || proofLoading}
+                  >
+                    {proofLoading ? (
+                      <ActivityIndicator size="small" color={COLORS.primaryWhiteHex} />
+                    ) : (
+                      <Text style={styles.primaryBtnText}>Submit Proof Link</Text>
+                    )}
+                  </TouchableOpacity>
+                </ScrollView>
+              </>
             ) : (
               /* ─── DETAIL VIEW ─── */
               <>
@@ -424,6 +697,100 @@ export default function ArcModal({ visible, onClose, arc, userApplication, showP
                     ))}
                   </View>
 
+                  {/* ARC Application & Review Status Cards */}
+                  {localApp?.status === 'approved' && (
+                    <View style={styles.readerStatusCardContainer}>
+                      {localApp.reviewStatus === 'dnf' ? (
+                        <View style={styles.dnfBanner}>
+                          <View style={styles.statusRow}>
+                            <MaterialCommunityIcons name="shield-check" size={20} color="#22c55e" />
+                            <Text style={styles.dnfBannerTitle}>Marked as Did Not Finish (DNF)</Text>
+                          </View>
+                          <Text style={styles.dnfBannerText}>
+                            Your constructive feedback was shared with the author. Your Reviewer Karma is protected 🛡️
+                          </Text>
+                        </View>
+                      ) : localApp.reviewStatus === 'submitted' ? (
+                        <View style={styles.reviewCompletedBanner}>
+                          <View style={styles.statusRow}>
+                            <Ionicons name="checkmark-circle" size={20} color="#22c55e" />
+                            <Text style={styles.reviewCompletedTitle}>Biblophile Review Completed</Text>
+                          </View>
+                          <Text style={styles.reviewCompletedText}>
+                            Thank you for sharing your thoughts on Biblophile!
+                          </Text>
+                          {localApp.externalReviewUrl ? (
+                            <View style={styles.proofVerifiedBox}>
+                              <Feather name="check" size={14} color="#22c55e" />
+                              <Text style={styles.proofVerifiedText}>
+                                External proof submitted ({localApp.externalReviewPlatform}) • {localApp.externalReviewStatus || 'submitted'}
+                              </Text>
+                            </View>
+                          ) : (
+                            <TouchableOpacity
+                              style={styles.externalProofBtn}
+                              onPress={() => setView('externalProof')}
+                            >
+                              <Feather name="external-link" size={14} color={COLORS.primaryWhiteHex} />
+                              <Text style={styles.externalProofBtnText}>Submit Amazon / Goodreads Proof</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
+                      ) : (
+                        <View style={styles.reviewPendingCard}>
+                          <View style={styles.statusRow}>
+                            <Feather name="clock" size={16} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.reviewPendingTitle}>
+                              Review Due: {localApp.reviewDueDate ? formatDate(localApp.reviewDueDate) : formatDate(arc.endDate)}
+                            </Text>
+                          </View>
+                          <Text style={styles.reviewPendingText}>
+                            Read your copy on Yomi and submit your review before the deadline to keep your Reviewer Karma at 80%+.
+                          </Text>
+
+                          {/* Read on Yomi Button */}
+                          <TouchableOpacity
+                            style={styles.yomiReaderBtn}
+                            onPress={() => Linking.openURL('https://biblophile.com/yomi')}
+                          >
+                            <Ionicons name="book-outline" size={16} color={COLORS.primaryWhiteHex} />
+                            <Text style={styles.yomiReaderBtnText}>Read on Yomi Reader</Text>
+                          </TouchableOpacity>
+
+                          {/* DNF Option */}
+                          <TouchableOpacity
+                            style={styles.dnfLinkBtn}
+                            onPress={() => setView('dnf')}
+                          >
+                            <MaterialCommunityIcons name="book-cancel-outline" size={16} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.dnfLinkBtnText}>Can't finish this book? (DNF with feedback)</Text>
+                          </TouchableOpacity>
+
+                          {/* External Proof Option */}
+                          <TouchableOpacity
+                            style={styles.submitProofLinkBtn}
+                            onPress={() => setView('externalProof')}
+                          >
+                            <Feather name="link" size={14} color={COLORS.primaryOrangeHex} />
+                            <Text style={styles.submitProofLinkBtnText}>Cross-post review on Amazon / Goodreads</Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+                  )}
+
+                  {localApp?.status === 'pending' && (
+                    <View style={styles.pendingApplicationBadge}>
+                      <Text style={styles.pendingApplicationText}>⏳ Application Pending Author Review</Text>
+                    </View>
+                  )}
+
+                  {localApp?.status === 'rejected' && (
+                    <View style={styles.rejectedApplicationBadge}>
+                      <Text style={styles.rejectedApplicationText}>Application Not Selected</Text>
+                    </View>
+                  )}
+
                   {/* CTAs */}
                   {!isApplied && (
                     <TouchableOpacity style={styles.primaryBtn} onPress={() => setView('apply')}>
@@ -437,7 +804,7 @@ export default function ArcModal({ visible, onClose, arc, userApplication, showP
                   </TouchableOpacity>
 
                   {/* Private notes — only if user has an approved application */}
-                  {showPrivateNotes && userApplication?.status === 'approved' && (
+                  {showPrivateNotes && localApp?.status === 'approved' && (
                     <TouchableOpacity
                       style={styles.chatBtn}
                       onPress={() => setView('chat')}
@@ -623,4 +990,250 @@ const createStyles = (COLORS: any) =>
     },
     sendBtn: { backgroundColor: COLORS.primaryOrangeHex, borderRadius: 22, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     sendBtnDisabled: { opacity: 0.4 },
+
+    // Karma shield notice
+    karmaShieldNotice: {
+      backgroundColor: 'rgba(34, 197, 94, 0.12)',
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_16,
+      marginBottom: SPACING.space_20,
+      borderWidth: 1,
+      borderColor: 'rgba(34, 197, 94, 0.3)',
+    },
+    karmaShieldTitle: {
+      fontSize: FONTSIZE.size_14,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      color: '#22c55e',
+      marginBottom: SPACING.space_4,
+    },
+    karmaShieldText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_regular,
+      color: COLORS.secondaryLightGreyHex,
+      lineHeight: 18,
+    },
+    // External Links Box & Platform pills
+    externalLinksBox: {
+      backgroundColor: COLORS.secondaryDarkGreyHex,
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_16,
+      marginBottom: SPACING.space_20,
+    },
+    externalLinksTitle: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.primaryLightGreyHex,
+      marginBottom: SPACING.space_10,
+    },
+    externalLinksRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.space_8,
+    },
+    retailLinkBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(209,120,66,0.15)',
+      paddingHorizontal: SPACING.space_12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: 'rgba(209,120,66,0.3)',
+    },
+    retailLinkText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.primaryOrangeHex,
+    },
+    platformPillsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.space_8,
+      marginBottom: SPACING.space_20,
+    },
+    platformPill: {
+      paddingHorizontal: SPACING.space_16,
+      paddingVertical: SPACING.space_8,
+      borderRadius: 20,
+      backgroundColor: COLORS.secondaryDarkGreyHex,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.1)',
+    },
+    platformPillActive: {
+      backgroundColor: COLORS.primaryOrangeHex,
+      borderColor: COLORS.primaryOrangeHex,
+    },
+    platformPillText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.secondaryLightGreyHex,
+    },
+    platformPillTextActive: {
+      color: COLORS.primaryWhiteHex,
+      fontFamily: FONTFAMILY.poppins_semibold,
+    },
+    // Reader Status Cards
+    readerStatusCardContainer: {
+      marginBottom: SPACING.space_20,
+    },
+    statusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: SPACING.space_8,
+      marginBottom: 6,
+    },
+    dnfBanner: {
+      backgroundColor: 'rgba(34, 197, 94, 0.1)',
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_16,
+      borderWidth: 1,
+      borderColor: 'rgba(34, 197, 94, 0.25)',
+    },
+    dnfBannerTitle: {
+      fontSize: FONTSIZE.size_14,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      color: '#22c55e',
+    },
+    dnfBannerText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_regular,
+      color: COLORS.secondaryLightGreyHex,
+      lineHeight: 18,
+    },
+    reviewCompletedBanner: {
+      backgroundColor: 'rgba(34, 197, 94, 0.1)',
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_16,
+      borderWidth: 1,
+      borderColor: 'rgba(34, 197, 94, 0.25)',
+    },
+    reviewCompletedTitle: {
+      fontSize: FONTSIZE.size_14,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      color: '#22c55e',
+    },
+    reviewCompletedText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_regular,
+      color: COLORS.secondaryLightGreyHex,
+      lineHeight: 18,
+      marginBottom: SPACING.space_10,
+    },
+    proofVerifiedBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: 'rgba(34, 197, 94, 0.15)',
+      paddingHorizontal: SPACING.space_10,
+      paddingVertical: 6,
+      borderRadius: 12,
+      alignSelf: 'flex-start',
+    },
+    proofVerifiedText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: '#22c55e',
+    },
+    externalProofBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: COLORS.primaryOrangeHex,
+      paddingVertical: SPACING.space_10,
+      paddingHorizontal: SPACING.space_16,
+      borderRadius: BORDERRADIUS.radius_20,
+      alignSelf: 'flex-start',
+      marginTop: 4,
+    },
+    externalProofBtnText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      color: COLORS.primaryWhiteHex,
+    },
+    reviewPendingCard: {
+      backgroundColor: COLORS.secondaryDarkGreyHex,
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_16,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.08)',
+    },
+    reviewPendingTitle: {
+      fontSize: FONTSIZE.size_14,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      color: COLORS.primaryOrangeHex,
+    },
+    reviewPendingText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_regular,
+      color: COLORS.secondaryLightGreyHex,
+      lineHeight: 18,
+      marginBottom: SPACING.space_12,
+    },
+    yomiReaderBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: SPACING.space_8,
+      backgroundColor: COLORS.primaryOrangeHex,
+      borderRadius: BORDERRADIUS.radius_20,
+      paddingVertical: SPACING.space_12,
+      marginBottom: SPACING.space_12,
+    },
+    yomiReaderBtnText: {
+      color: COLORS.primaryWhiteHex,
+      fontFamily: FONTFAMILY.poppins_semibold,
+      fontSize: FONTSIZE.size_14,
+    },
+    dnfLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 6,
+      marginBottom: 4,
+    },
+    dnfLinkBtnText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_regular,
+      color: COLORS.secondaryLightGreyHex,
+      textDecorationLine: 'underline',
+    },
+    submitProofLinkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 6,
+    },
+    submitProofLinkBtnText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.primaryOrangeHex,
+    },
+    pendingApplicationBadge: {
+      backgroundColor: 'rgba(209,120,66,0.15)',
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_12,
+      marginBottom: SPACING.space_16,
+      borderWidth: 1,
+      borderColor: 'rgba(209,120,66,0.3)',
+      alignItems: 'center',
+    },
+    pendingApplicationText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.primaryOrangeHex,
+    },
+    rejectedApplicationBadge: {
+      backgroundColor: 'rgba(255,255,255,0.06)',
+      borderRadius: BORDERRADIUS.radius_15,
+      padding: SPACING.space_12,
+      marginBottom: SPACING.space_16,
+      alignItems: 'center',
+    },
+    rejectedApplicationText: {
+      fontSize: FONTSIZE.size_12,
+      fontFamily: FONTFAMILY.poppins_medium,
+      color: COLORS.primaryLightGreyHex,
+    },
   });

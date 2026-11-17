@@ -46,6 +46,7 @@ const REVIEW_STATUS_LABELS: Record<string, string> = {
   pending: '📖 Reading',
   submitted: '✅ Review Submitted',
   overdue: '⚠️ Review Overdue',
+  dnf: '🛡️ DNF (Protected)',
 };
 
 const AdvanceReadingCopiesScreen = ({ navigation }: any) => {
@@ -167,6 +168,7 @@ const AdvanceReadingCopiesScreen = ({ navigation }: any) => {
     setSelectedArc(null);
     setSelectedApp(null);
     setOpenedFromMyArcs(false);
+    fetchData();
   };
 
   const reviewRate = eligibility ? Math.round(eligibility.reviewRate * 100) : null;

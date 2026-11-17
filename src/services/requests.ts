@@ -182,6 +182,8 @@ const requests = {
     submitArcReview: (id: string | number) => `${APIURL}marketing/arcs/${id}/submit-review`,
     getArcFeedbackMessages: (appId: string | number) => `${APIURL}marketing/arcs/applications/${appId}/feedback`,
     sendArcFeedbackMessage: (appId: string | number) => `${APIURL}marketing/arcs/applications/${appId}/feedback`,
+    markArcDnf: (appId: string | number) => `${APIURL}marketing/arcs/applications/${appId}/dnf`,
+    submitExternalReviewProof: (appId: string | number) => `${APIURL}marketing/arcs/applications/${appId}/external-review`,
     trackArcEvent: (id: number) => `${APIURL}marketing/arcs/${id}/track`,
 
     //payment requests
