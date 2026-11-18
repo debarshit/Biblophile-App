@@ -70,6 +70,7 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
     const [isLoading, setIsLoading] = useState(false);
     const [newsletterOptIn, setNewsletterOptIn] = useState(true);
     const [showReminderModal, setShowReminderModal] = useState(false);
+    const [pendingUserData, setPendingUserData] = useState<any>(null);
 
     const reminderSetupShown = useStore((state: any) => state.reminderSetupShown);
 
@@ -250,7 +251,25 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
 
             const { data } = await instance.post(requests.userSignup, payload);
             if (data.data.message === 1) {
-                const newUserId = data.data.userId || data.data.data?.userId;
+                let sessionData = data.data;
+
+                // Fallback auto-login if tokens were not in the signup response
+                if (!sessionData.accessToken) {
+                    try {
+                        const loginRes = await instance.post(requests.userLogin, {
+                            email: signupEmail,
+                            pass: signupPass,
+                            userTimezone: localTimezone,
+                        });
+                        if (loginRes.data?.data?.message === 1) {
+                            sessionData = { ...sessionData, ...loginRes.data.data };
+                        }
+                    } catch (loginErr) {
+                        console.warn('[SignupLogin] Fallback auto-login error:', loginErr);
+                    }
+                }
+
+                const newUserId = sessionData.userId || sessionData.data?.userId;
                 if (newUserId) {
                     analytics.identifyUser(String(newUserId), {
                         userId: newUserId,
@@ -260,15 +279,30 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                         phone: signupPhone || undefined,
                     });
                 }
-                setSignupMessage({ text: 'Signup successful! You can login now.', color: COLORS.primaryOrangeHex });
-                setSignupName(''); setSignupUserName(''); setSignupEmail('');
-                setSignupPhone(''); setSignupPass(''); setSignupPassCnf('');
-                setSource(null); setNewsletterOptIn(true);
                 analytics.signup('email');
 
-                // Show reading reminder setup modal (only once per user)
+                const userData = {
+                    accessToken: sessionData.accessToken,
+                    refreshToken: sessionData.refreshToken,
+                    userId: sessionData.userId,
+                    userEmail: sessionData.email || signupEmail,
+                    userAddress: sessionData.address || null,
+                    userPhone: sessionData.phone || signupPhone || null,
+                    userName: sessionData.fullName || signupName,
+                    userUniqueUserName: sessionData.name || signupUserName,
+                    deposit: sessionData.deposit || 0,
+                    profilePic: sessionData.profilePic || 'https://i.ibb.co/kywWFSC/icon-avatar.png',
+                    userTimezone: sessionData.userTimezone || localTimezone,
+                };
+
+                // If user hasn't configured reminders yet, prompt them with the reminder modal
+                // and finalize auto-login right after they pick a time (or skip)
                 if (!reminderSetupShown) {
-                  setShowReminderModal(true);
+                    setPendingUserData(userData);
+                    setShowReminderModal(true);
+                } else {
+                    await handleNotificationPermission(userData);
+                    analytics.login('email');
                 }
             } else {
                 setSignupMessage({ text: data.data.message, color: COLORS.primaryRedHex });
@@ -563,7 +597,15 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
             {/* Reading reminder setup — shown once after successful signup */}
             <ReadingReminderSetupModal
                 visible={showReminderModal}
-                onDone={() => setShowReminderModal(false)}
+                onDone={async () => {
+                    setShowReminderModal(false);
+                    if (pendingUserData) {
+                        const userToLogin = pendingUserData;
+                        setPendingUserData(null);
+                        await handleNotificationPermission(userToLogin);
+                        analytics.login('email');
+                    }
+                }}
             />
         </>
     );

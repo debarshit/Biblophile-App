@@ -51,6 +51,7 @@ const ReadingReminderSetupModal: React.FC<ReadingReminderSetupModalProps> = ({
   const handleSetReminder = async () => {
     setIsSubmitting(true);
     try {
+      await notificationService.requestPermissions('reminders');
       await notificationService.schedulePreferredReminder(
         selectedTime.getHours(),
         selectedTime.getMinutes()
