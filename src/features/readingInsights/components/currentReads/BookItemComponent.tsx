@@ -12,8 +12,8 @@ interface BookItemProps {
 }
 
 const BookItem: React.FC<BookItemProps> = React.memo(({ book, navigation, onUpdatePress }) => {
-  const { COLORS } = useTheme();
-  const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  const { COLORS, scheme } = useTheme();
+  const styles = useMemo(() => createStyles(COLORS, scheme), [COLORS, scheme]);
 
   const percentage = useMemo(() => {
     const status = book.Status ?? book.status;
@@ -93,11 +93,13 @@ const BookItem: React.FC<BookItemProps> = React.memo(({ book, navigation, onUpda
 
 export default BookItem;
 
-const createStyles = (COLORS) => StyleSheet.create({
+const createStyles = (COLORS: any, scheme: string = 'dark') => StyleSheet.create({
   book: {
     flexDirection: 'column',
     alignItems: 'center',
-    backgroundColor: Platform.OS === 'ios' ? 'rgba(40, 40, 45, 0.45)' : COLORS.secondaryDarkGreyHex,
+    backgroundColor: scheme === 'light'
+      ? (Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.65)' : COLORS.secondaryDarkGreyHex)
+      : (Platform.OS === 'ios' ? 'rgba(40, 40, 45, 0.45)' : COLORS.secondaryDarkGreyHex),
     padding: SPACING.space_10,
     borderRadius: 8,
     marginHorizontal: SPACING.space_10,
@@ -105,7 +107,7 @@ const createStyles = (COLORS) => StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: scheme === 'light' ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)',
   },
   bookPhoto: {
     width: 100,

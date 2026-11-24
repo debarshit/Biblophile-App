@@ -197,6 +197,7 @@ const CommentItem = memo(({
     onToggleLike: (commentId: number) => void,
     onDeleteComment: (commentId: number) => void
 }) => {
+    const { COLORS, scheme } = useTheme();
     const [showDeleteMenu, setShowDeleteMenu] = useState(false);
     const shouldBlur = currentUser.progressPercentage < comment.progressPercentage;
     const canDelete = isHost || comment.userId === currentUser.userId;
@@ -267,7 +268,7 @@ const CommentItem = memo(({
                     {shouldBlur && (
                         <BlurView
                         intensity={30}
-                        tint="dark"
+                        tint={scheme === 'dark' ? 'dark' : 'light'}
                         experimentalBlurMethod="dimezisBlurView"
                         style={StyleSheet.absoluteFill}
                         />

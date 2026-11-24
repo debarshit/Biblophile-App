@@ -29,13 +29,30 @@ interface ThemeModalProps {
 
 const ThemeModal = ({ visibility, onClose }: ThemeModalProps) => {
   const { themePreference, setThemePreference } = useStore();
-  const { COLORS } = useTheme();
+  const { COLORS, switchThemeWithTransition } = useTheme();
 
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
-  const handleThemeSelect = (theme: 'light' | 'dark' | 'system') => {
-    setThemePreference(theme);
+  const handleThemeSelect = (theme: 'light' | 'dark' | 'system', event?: any) => {
+    if (theme === themePreference) {
+      onClose();
+      return;
+    }
+
+    const coords = event?.nativeEvent
+      ? { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY }
+      : undefined;
+
     onClose();
+
+    // Allow modal to dismiss so the snapshot captures the underlying screen cleanly
+    setTimeout(() => {
+      if (switchThemeWithTransition) {
+        switchThemeWithTransition(theme, coords);
+      } else {
+        setThemePreference(theme);
+      }
+    }, 150);
   };
 
   return (
@@ -67,7 +84,7 @@ const ThemeModal = ({ visibility, onClose }: ThemeModalProps) => {
                     styles.themeItem,
                     themePreference === theme.value && styles.selectedThemeItem,
                   ]}
-                  onPress={() => handleThemeSelect(theme.value as any)}
+                  onPress={(e) => handleThemeSelect(theme.value as any, e)}
                 >
                   <View style={styles.themeItemContent}>
                     <Text style={styles.themeIcon}>{theme.icon}</Text>

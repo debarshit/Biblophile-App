@@ -166,6 +166,7 @@ const App = () => {
 
   //check for OTA updates - silent update on next launch
   useEffect(() => {
+    if (__DEV__) return;
     const checkForUpdates = async () => {
       try {
         const update = await Updates.checkForUpdateAsync();

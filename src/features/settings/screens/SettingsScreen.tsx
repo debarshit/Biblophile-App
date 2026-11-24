@@ -32,7 +32,7 @@ const SettingsScreen = ({navigation, route}: any) => {
   const logout = useStore((state: any) => state.logout); 
   const username = userDetails[0].userUniqueUserName;
   const analytics = useAnalytics();
-  const { COLORS } = useTheme();
+  const { COLORS, scheme } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
   const { selectedCity, isFromIndia, detectedCity } = useCity();
   const isBangalore = selectedCity?.toLowerCase() === 'bengaluru' || selectedCity?.toLowerCase() === 'bangalore' || detectedCity?.toLowerCase() === 'bengaluru' || detectedCity?.toLowerCase() === 'bangalore';
@@ -300,7 +300,7 @@ const SettingsScreen = ({navigation, route}: any) => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primaryBlackHex} />
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.primaryBlackHex} />
       <HeaderBar showBackButton title='Settings and activity' />
 
       {/* Settings content */}

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { View, StyleSheet, Platform, ViewProps, ViewStyle, StyleProp } from 'react-native';
 import { GlassView, isGlassEffectAPIAvailable, GlassStyle } from 'expo-glass-effect';
 import { BlurView, BlurTint } from 'expo-blur';
+import { ThemeContext } from '../contexts/ThemeContext';
 
 export interface GlassEffectProps extends ViewProps {
   glassStyle?: GlassStyle;
@@ -11,6 +12,7 @@ export interface GlassEffectProps extends ViewProps {
   borderRadius?: number;
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  colorScheme?: 'auto' | 'light' | 'dark';
 }
 
 export const isLiquidGlassSupported = () => {
@@ -21,12 +23,16 @@ export const GlassEffect: React.FC<GlassEffectProps> = ({
   glassStyle = 'clear',
   isInteractive = true,
   intensity = 35,
-  tint = 'dark',
+  tint,
   borderRadius = 0,
   children,
   style,
+  colorScheme,
   ...rest
 }) => {
+  const theme = useContext(ThemeContext);
+  const activeScheme = colorScheme ?? theme?.scheme ?? 'dark';
+  const activeTint: BlurTint = tint ?? (activeScheme === 'dark' ? 'dark' : 'light');
   const supportsGlass = isLiquidGlassSupported();
 
   if (supportsGlass) {
@@ -34,7 +40,7 @@ export const GlassEffect: React.FC<GlassEffectProps> = ({
       <GlassView
         glassEffectStyle={glassStyle}
         isInteractive={isInteractive}
-        colorScheme="auto"
+        colorScheme={activeScheme}
         style={[{ borderRadius, overflow: 'hidden' }, style]}
         {...rest}
       >
@@ -46,7 +52,7 @@ export const GlassEffect: React.FC<GlassEffectProps> = ({
   return (
     <BlurView
       intensity={intensity}
-      tint={tint}
+      tint={activeTint}
       style={[{ borderRadius, overflow: 'hidden' }, style]}
       {...rest}
     >
@@ -59,9 +65,13 @@ export const GlassBackground: React.FC<GlassEffectProps> = ({
   glassStyle = 'clear',
   isInteractive = true,
   intensity = 25,
-  tint = 'dark',
+  tint,
+  colorScheme,
   style,
 }) => {
+  const theme = useContext(ThemeContext);
+  const activeScheme = colorScheme ?? theme?.scheme ?? 'dark';
+  const activeTint: BlurTint = tint ?? (activeScheme === 'dark' ? 'dark' : 'light');
   const supportsGlass = isLiquidGlassSupported();
 
   if (supportsGlass) {
@@ -69,7 +79,7 @@ export const GlassBackground: React.FC<GlassEffectProps> = ({
       <GlassView
         glassEffectStyle={glassStyle}
         isInteractive={isInteractive}
-        colorScheme="auto"
+        colorScheme={activeScheme}
         style={[StyleSheet.absoluteFillObject, style]}
       />
     );
@@ -78,10 +88,10 @@ export const GlassBackground: React.FC<GlassEffectProps> = ({
   return (
     <BlurView
       intensity={intensity}
-      tint={tint}
+      tint={activeTint}
       style={[
         StyleSheet.absoluteFillObject,
-        { backgroundColor: 'rgba(12, 15, 20, 0.45)' },
+        { backgroundColor: activeScheme === 'dark' ? 'rgba(12, 15, 20, 0.45)' : 'rgba(255, 255, 255, 0.55)' },
         style,
       ]}
     />

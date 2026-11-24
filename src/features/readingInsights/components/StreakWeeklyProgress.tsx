@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { BORDERRADIUS, COLORS, FONTFAMILY, FONTSIZE, SPACING } from '../../../theme/theme';
 import { useStreak } from '../../../hooks/useStreak';
 import StreakCelebration from '../../../components/StreakCelebration';
@@ -23,8 +23,8 @@ const StreakWeeklyProgress = ({ userDetails, onFullWeekComplete }) => {
 
   const daysOfWeek = ["S", "M", "T", "W", "T", "F", "S"];
 
-  const { COLORS } = useTheme();
-  const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  const { COLORS, scheme } = useTheme();
+  const styles = useMemo(() => createStyles(COLORS, scheme), [COLORS, scheme]);
 
   // ✅ Check if the user has already logged for today
   const hasLoggedToday = useMemo(() => {
@@ -172,14 +172,16 @@ const StreakWeeklyProgress = ({ userDetails, onFullWeekComplete }) => {
 
 export default StreakWeeklyProgress;
 
-const createStyles = (COLORS) => StyleSheet.create({
+const createStyles = (COLORS: any, scheme: string = 'dark') => StyleSheet.create({
   progressContainer: {
-    backgroundColor: 'rgba(30, 33, 40, 0.45)',
+    backgroundColor: scheme === 'light'
+      ? (Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.65)' : COLORS.primaryDarkGreyHex)
+      : (Platform.OS === 'ios' ? 'rgba(30, 33, 40, 0.45)' : COLORS.primaryDarkGreyHex),
     borderRadius: BORDERRADIUS.radius_15,
     padding: SPACING.space_12,
     margin: SPACING.space_10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: scheme === 'light' ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)',
   },
   streakText: {
     fontFamily: FONTFAMILY.poppins_semibold,

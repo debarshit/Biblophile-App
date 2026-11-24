@@ -101,9 +101,9 @@ const SkeletonRow = ({ COLORS, pulse }: { COLORS: any; pulse: Animated.Value }) 
 };
 
 const FriendActivityPreview = () => {
-  const { COLORS } = useTheme();
+  const { COLORS, scheme } = useTheme();
   const navigation = useNavigation<any>();
-  const stylesObj = useMemo(() => createStyles(COLORS), [COLORS]);
+  const stylesObj = useMemo(() => createStyles(COLORS, scheme), [COLORS, scheme]);
 
   const [events, setEvents] = useState<FeedEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -229,16 +229,18 @@ const FriendActivityPreview = () => {
   );
 };
 
-const createStyles = (COLORS: any) =>
+const createStyles = (COLORS: any, scheme: string = 'dark') =>
   StyleSheet.create({
     container: {
       marginHorizontal: SPACING.space_20,
       marginBottom: SPACING.space_24,
-      backgroundColor: Platform.OS === 'ios' ? 'rgba(30, 33, 40, 0.45)' : COLORS.primaryDarkGreyHex,
+      backgroundColor: scheme === 'light'
+        ? (Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.65)' : COLORS.primaryDarkGreyHex)
+        : (Platform.OS === 'ios' ? 'rgba(30, 33, 40, 0.45)' : COLORS.primaryDarkGreyHex),
       borderRadius: BORDERRADIUS.radius_20,
       overflow: 'hidden',
       borderWidth: Platform.OS === 'ios' ? 1 : 0,
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: scheme === 'light' ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)',
     },
     headerRow: {
       flexDirection: 'row',

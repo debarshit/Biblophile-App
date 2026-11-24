@@ -9,7 +9,7 @@ import GradientBGIcon from '../../../components/GradientBGIcon';
 import { useTheme } from '../../../contexts/ThemeContext';
 
 const AboutScreen = () => {
-  const { COLORS } = useTheme();
+  const { COLORS, scheme } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
   
   const navigation = useNavigation<any>();
@@ -68,7 +68,7 @@ const AboutScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primaryBlackHex} />
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.primaryBlackHex} />
       <TouchableOpacity onPress={BackHandler} style={{ position: 'absolute', top: 64, left: 16, zIndex: 1 }}>
         <GradientBGIcon 
           name="left" 

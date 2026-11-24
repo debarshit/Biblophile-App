@@ -85,8 +85,8 @@ const HomeScreen = ({navigation}: any) => {
   const ListRef: any = useRef<FlatList>();
   const scrollViewRef = useRef(null);
   const scrollOffset = useRef(new Animated.Value(0)).current;
-  const { COLORS } = useTheme();
-  const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  const { COLORS, scheme } = useTheme();
+  const styles = useMemo(() => createStyles(COLORS, scheme), [COLORS, scheme]);
 
   const { selectedCity, latitude, longitude, isFromIndia } = useCity();
 
@@ -179,7 +179,7 @@ const HomeScreen = ({navigation}: any) => {
   return (
     <SafeAreaView style={styles.ScreenContainer} edges={['top', 'left', 'right']}>
 
-      <StatusBar backgroundColor={COLORS.primaryBlackHex} />
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.primaryBlackHex} />
       {showConfetti && <ConfettiCannon count={200} origin={{ x: -10, y: 0 }} />}
 
       <Animated.ScrollView
@@ -304,7 +304,7 @@ const HomeScreen = ({navigation}: any) => {
   );
 };
 
-const createStyles = (COLORS) => StyleSheet.create({
+const createStyles = (COLORS: any, scheme: string = 'dark') => StyleSheet.create({
   hidden: {
     display: 'none',
   },
@@ -374,9 +374,11 @@ const createStyles = (COLORS) => StyleSheet.create({
   headerStreakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(30, 33, 40, 0.45)',
+    backgroundColor: scheme === 'light'
+      ? (Platform.OS === 'ios' ? 'rgba(255, 255, 255, 0.65)' : COLORS.secondaryDarkGreyHex)
+      : (Platform.OS === 'ios' ? 'rgba(30, 33, 40, 0.45)' : COLORS.secondaryDarkGreyHex),
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: scheme === 'light' ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.12)',
     borderRadius: BORDERRADIUS.radius_15,
     paddingHorizontal: SPACING.space_10,
     paddingVertical: SPACING.space_4,

@@ -51,7 +51,7 @@ export const CommentItem = ({
 }: CommentItemProps) => {
     const isBlurred = currentUser.readingStatus !== 'Read' 
         && currentUser.progressPercentage < comment.progressPercentage;
-    const { COLORS } = useTheme();
+    const { COLORS, scheme } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
     return (
@@ -105,7 +105,7 @@ export const CommentItem = ({
                 {isBlurred && (
                     <BlurView
                         intensity={30}
-                        tint="dark"
+                        tint={scheme === 'dark' ? 'dark' : 'light'}
                         experimentalBlurMethod="dimezisBlurView"
                         style={StyleSheet.absoluteFill}
                     />
