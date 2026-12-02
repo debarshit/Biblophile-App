@@ -17,8 +17,8 @@ const withIosDeploymentTarget = (config) => {
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |config|
         current_target = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
-        if current_target.nil? || current_target.to_f < 15.1
-          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+        if current_target.nil? || current_target.to_f < 16.4
+          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
         end
         config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
       end
@@ -27,7 +27,7 @@ const withIosDeploymentTarget = (config) => {
       installer.target_installation_results.pod_target_installation_results.each do |pod_name, target_installation_result|
         target_installation_result.resource_bundle_targets.each do |resource_bundle_target|
           resource_bundle_target.build_configurations.each do |config|
-            config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+            config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
             config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
           end
         end

@@ -3,7 +3,7 @@ const IS_PREVIEW = process.env.APP_VARIANT === 'preview';
 export default {
   "name": IS_DEV ? "Biblophile Dev" : IS_PREVIEW ? "Biblophile Preview" : "Biblophile",
   "slug": "Biblophile-App",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "orientation": "default",
   "icon": IS_DEV ? "./assets/favicon.png" : "./assets/icon.png",
   "userInterfaceStyle": "automatic",
@@ -21,7 +21,7 @@ export default {
     "**/*"
   ],
   "ios": {
-    "buildNumber": "14",
+    "buildNumber": "15",
     "supportsTablet": true,
     "googleServicesFile": "./GoogleService-Info.plist",
     "infoPlist": {
@@ -113,8 +113,9 @@ export default {
       "expo-build-properties",
       {
         "ios": {
+          "enableSceneSupport": true,
           "useFrameworks": "static",
-          "deploymentTarget": "15.1",
+          "deploymentTarget": "16.4",
           "forceStaticLinking": [
             "RNFBApp",
             "RNFBAnalytics"
