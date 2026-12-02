@@ -23,6 +23,7 @@ type BridgeMessage =
   | { type: 'WRAP_LOADED';    payload: { month: string; year: string } }
   | { type: 'WRAP_ERROR';     payload: { message: string } }
   | { type: 'DOWNLOAD_IMAGE'; payload: { imageUrl: string; filename: string; templateId: string; label: string } }
+  | { type: 'DOWNLOAD_MEDIA'; payload: { dataUrl: string; filename: string; mediaType: 'image' | 'video'; label: string } }
   | { type: 'DOWNLOAD_ERROR'; payload: { templateId: string; message: string } };
 
 const WEB_BASE_URL = 'https://biblophile.com';
@@ -110,6 +111,41 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
     }
   }, [ensureMediaPermission]);
 
+  /* ── Save a client-exported base64 data-URL (photo or video) to device library ── */
+  const saveBase64Media = useCallback(async (dataUrl: string, filename: string, label: string) => {
+    const hasPermission = await ensureMediaPermission();
+    if (!hasPermission) {
+      webViewRef.current?.postMessage(JSON.stringify({ type: 'DOWNLOAD_ERROR', payload: { filename } }));
+      setDownloading(null);
+      return;
+    }
+
+    try {
+      const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      const localUri = `${FileSystem.cacheDirectory}${filename}`;
+
+      await FileSystem.writeAsStringAsync(localUri, base64Data, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      await MediaLibrary.saveToLibraryAsync(localUri);
+      await FileSystem.deleteAsync(localUri, { idempotent: true });
+
+      setLastSavedLabel(label);
+      webViewRef.current?.postMessage(
+        JSON.stringify({ type: 'DOWNLOAD_COMPLETE', payload: { filename } }),
+      );
+    } catch (err) {
+      console.error('Base64 media save failed:', err);
+      Alert.alert('Save Failed', `Could not save ${label}. Please try again.`);
+      webViewRef.current?.postMessage(
+        JSON.stringify({ type: 'DOWNLOAD_ERROR', payload: { filename } }),
+      );
+    } finally {
+      setDownloading(null);
+    }
+  }, [ensureMediaPermission]);
+
   /* ── Handle messages arriving from the web page ── */
   const handleMessage = useCallback((event: WebViewMessageEvent) => {
     let msg: BridgeMessage;
@@ -137,12 +173,19 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
         break;
       }
 
+      case 'DOWNLOAD_MEDIA': {
+        const { dataUrl, filename, label } = msg.payload;
+        setDownloading(filename);
+        saveBase64Media(dataUrl, filename, label);
+        break;
+      }
+
       case 'DOWNLOAD_ERROR':
         setDownloading(null);
         Alert.alert('Download Error', msg.payload.message ?? 'Failed to prepare image.');
         break;
     }
-  }, [downloadAndSave]);
+  }, [downloadAndSave, saveBase64Media]);
 
   /* ── Native share — just shares the URL so anyone can open the web wrap ── */
   const handleShare = useCallback(async () => {
@@ -194,6 +237,9 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
           onMessage={handleMessage}
           injectedJavaScript={INJECTED_JS}
           setSupportMultipleWindows={false}
+          allowsInlineMediaPlayback
+          mediaPlaybackRequiresUserAction={false}
+          allowFileAccess
           bounces={false}
           scrollEnabled
           androidLayerType="hardware"
