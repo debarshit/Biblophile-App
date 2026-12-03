@@ -60,7 +60,7 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
 
   /* ── Request media library permission once ── */
   const ensureMediaPermission = useCallback(async (): Promise<boolean> => {
-    const { status, canAskAgain } = await MediaLibrary.requestPermissionsAsync();
+    const { status, canAskAgain } = await MediaLibrary.requestPermissionsAsync(true);
     if (status === 'granted') return true;
     if (!canAskAgain) {
       Alert.alert(
@@ -89,7 +89,7 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
       const { status } = await FileSystem.downloadAsync(imageUrl, localUri);
       if (status !== 200) throw new Error(`HTTP ${status}`);
 
-      await MediaLibrary.saveToLibraryAsync(localUri);
+      await MediaLibrary.Asset.create(localUri);
 
       // Clean up cache
       await FileSystem.deleteAsync(localUri, { idempotent: true });
@@ -100,9 +100,10 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
       webViewRef.current?.postMessage(
         JSON.stringify({ type: 'DOWNLOAD_COMPLETE', payload: { filename } }),
       );
-    } catch (err) {
+    } catch (err: any) {
       console.error('Download failed:', err);
-      Alert.alert('Save Failed', `Could not save ${label}. Please try again.`);
+      const reason = err?.message ? `\n(${err.message})` : '';
+      Alert.alert('Save Failed', `Could not save ${label}. Please try again.${reason}`);
       webViewRef.current?.postMessage(
         JSON.stringify({ type: 'DOWNLOAD_ERROR', payload: { filename } }),
       );
@@ -121,23 +122,26 @@ const MonthlyWrapScreen = ({ route, navigation }) => {
     }
 
     try {
+      if (!dataUrl) throw new Error('Empty media data received from WebView');
       const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      if (!base64Data) throw new Error('Invalid base64 media data');
       const localUri = `${FileSystem.cacheDirectory}${filename}`;
 
       await FileSystem.writeAsStringAsync(localUri, base64Data, {
         encoding: FileSystem.EncodingType.Base64,
       });
 
-      await MediaLibrary.saveToLibraryAsync(localUri);
+      await MediaLibrary.Asset.create(localUri);
       await FileSystem.deleteAsync(localUri, { idempotent: true });
 
       setLastSavedLabel(label);
       webViewRef.current?.postMessage(
         JSON.stringify({ type: 'DOWNLOAD_COMPLETE', payload: { filename } }),
       );
-    } catch (err) {
+    } catch (err: any) {
       console.error('Base64 media save failed:', err);
-      Alert.alert('Save Failed', `Could not save ${label}. Please try again.`);
+      const reason = err?.message ? `\n(${err.message})` : '';
+      Alert.alert('Save Failed', `Could not save ${label}. Please try again.${reason}`);
       webViewRef.current?.postMessage(
         JSON.stringify({ type: 'DOWNLOAD_ERROR', payload: { filename } }),
       );
