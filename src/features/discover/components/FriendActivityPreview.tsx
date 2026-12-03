@@ -186,7 +186,7 @@ const FriendActivityPreview = () => {
       {events.map((event, index) => {
         const actionText = getActionText(event);
         const relativeTime = getRelativeTime(event.createdAt);
-        const profilePicUri = event.actor.profilePic ? convertHttpToHttps(event.actor.profilePic) : null;
+        const profilePicUri = event.actor?.profilePic ? convertHttpToHttps(event.actor.profilePic) : null;
         const isLast = index === events.length - 1;
 
         return (
@@ -198,8 +198,8 @@ const FriendActivityPreview = () => {
             ]}
           >
             <UserDisplay
-              username={event.actor.userName}
-              name={event.actor.name}
+              username={event.actor?.userName}
+              name={event.actor?.name}
               avatarUrl={profilePicUri || undefined}
               size="small"
               layout="avatar-only"
@@ -208,17 +208,19 @@ const FriendActivityPreview = () => {
             <View style={stylesObj.middleContent}>
               <Text style={stylesObj.actionTextRow} numberOfLines={1}>
                 <UserDisplay
-                  username={event.actor.userName}
-                  name={event.actor.name}
+                  username={event.actor?.userName}
+                  name={event.actor?.name}
                   layout="text-only"
                   textStyle={stylesObj.actorName}
                   size="small"
                 />
                 <Text style={stylesObj.actionVerb}> {actionText}</Text>
               </Text>
-              <Text style={stylesObj.bookTitle} numberOfLines={1}>
-                {event.book.title}
-              </Text>
+              {event.book?.title ? (
+                <Text style={stylesObj.bookTitle} numberOfLines={1}>
+                  {event.book.title}
+                </Text>
+              ) : null}
             </View>
 
             <Text style={stylesObj.timeText}>{relativeTime}</Text>

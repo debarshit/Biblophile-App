@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import { PostHogProvider, usePostHog } from 'posthog-react-native';
-import { Alert, AppState, Text, TextInput, Platform } from 'react-native';
+import { PostHogProvider, PostHogErrorBoundary, usePostHog } from 'posthog-react-native';
+import { Alert, AppState, Text, TextInput, Platform, View, TouchableOpacity } from 'react-native';
 
 // Cap font scaling globally to prevent layout distortion on large system fonts
 if ((Text as any).defaultProps) {
@@ -133,6 +133,55 @@ const PostHogEcosystemTracker: React.FC = () => {
 
   return null;
 };
+
+const ErrorFallback: React.FC = () => (
+  <View
+    style={{
+      flex: 1,
+      backgroundColor: '#0C0F14',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+    }}
+  >
+    <Text
+      style={{
+        color: '#FFFFFF',
+        fontSize: 18,
+        fontWeight: '600',
+        marginBottom: 8,
+        textAlign: 'center',
+      }}
+    >
+      Something went wrong
+    </Text>
+    <Text
+      style={{
+        color: '#AEAEAE',
+        fontSize: 14,
+        marginBottom: 24,
+        textAlign: 'center',
+      }}
+    >
+      We've reported this issue. Please reload the app to continue.
+    </Text>
+    <TouchableOpacity
+      onPress={() => {
+        Updates.reloadAsync().catch(() => {});
+      }}
+      style={{
+        backgroundColor: '#D17842',
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: 10,
+      }}
+    >
+      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>
+        Reload App
+      </Text>
+    </TouchableOpacity>
+  </View>
+);
 
 const App = () => {
   const isAuthenticated = useStore((state: any) => state.isAuthenticated);
@@ -359,6 +408,12 @@ const App = () => {
     captureInAppPurchases: false,
     captureDeepLinks: true,
     captureScreenViews: true,
+    errorTracking: {
+      autocapture: {
+        uncaughtExceptions: true,
+        unhandledRejections: true,
+      },
+    },
   };
 
   return (
@@ -370,7 +425,8 @@ const App = () => {
             options={posthogOptions}
           >
             <PostHogEcosystemTracker />
-            <KeyboardProvider>
+            <PostHogErrorBoundary fallback={ErrorFallback}>
+              <KeyboardProvider>
               {isAuthenticated ? (
                 <CityProvider>
                   <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -431,7 +487,8 @@ const App = () => {
                 </Stack.Navigator>
               )}
               <Toast />
-            </KeyboardProvider>
+              </KeyboardProvider>
+            </PostHogErrorBoundary>
           </PostHogProvider>
         </NavigationContainer>
       </SafeAreaProvider>

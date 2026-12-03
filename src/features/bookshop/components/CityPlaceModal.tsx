@@ -51,9 +51,9 @@ export default function CityPlaceModal({
   const place = placeProp || cachedPlace;
 
   const analytics = useAnalytics();
-  if (!place) return null;
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  if (!place) return null;
 
   const openWebsite = () => {
     if (place.website) {
