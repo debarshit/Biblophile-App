@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { SPACING, COLORS, FONTFAMILY, FONTSIZE, BORDERRADIUS } from '../../../../theme/theme';
-import CustomPicker, { PickerOption } from '../../../../components/CustomPickerComponent';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { SPACING, FONTFAMILY, FONTSIZE, BORDERRADIUS } from '../../../../theme/theme';
 import { useTheme } from '../../../../contexts/ThemeContext';
 
 interface TimeFramePickerProps {
@@ -9,45 +8,63 @@ interface TimeFramePickerProps {
   setTimeFrame: (value: string) => void;
 }
 
+const OPTIONS = [
+  { label: '7D', value: 'last-week' },
+  { label: '30D', value: 'last-month' },
+];
+
 const TimeFramePicker: React.FC<TimeFramePickerProps> = ({ timeFrame, setTimeFrame }) => {
-  const timeFrameOptions: PickerOption[] = [
-    { label: 'Last week', value: 'last-week', icon: 'calendar-today' },
-    { label: 'Last month', value: 'last-month', icon: 'calendar-view-month' },
-  ];
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
   return (
-    <View style={styles.statusDropdown}>
-      <Text style={styles.label}>Time frame: </Text>
-      <View style={styles.pickerContainer}>
-        <CustomPicker
-          options={timeFrameOptions}
-          selectedValue={timeFrame}
-          onValueChange={(value) => setTimeFrame(value)}
-        />
-      </View>
+    <View style={styles.container}>
+      {OPTIONS.map((opt) => {
+        const isActive = timeFrame === opt.value;
+        return (
+          <TouchableOpacity
+            key={opt.value}
+            style={[styles.pill, isActive && styles.activePill]}
+            onPress={() => setTimeFrame(opt.value)}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.pillText, isActive && styles.activePillText]}>
+              {opt.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 };
 
 export default TimeFramePicker;
 
-const createStyles = (COLORS) => StyleSheet.create({
-  statusDropdown: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: SPACING.space_12,
-  },
-  label: {
-    marginRight: SPACING.space_8,
-    color: COLORS.primaryWhiteHex,
-    fontFamily: FONTFAMILY.poppins_medium,
-    fontSize: FONTSIZE.size_16,
-  },
-  pickerContainer: {
-    borderRadius: BORDERRADIUS.radius_8,
-    width: 200,
-  },
-});
+const createStyles = (COLORS: any) =>
+  StyleSheet.create({
+    container: {
+      flexDirection: 'row',
+      backgroundColor: COLORS.primaryDarkGreyHex,
+      borderRadius: BORDERRADIUS.radius_10,
+      padding: 3,
+      borderWidth: 1,
+      borderColor: COLORS.secondaryDarkGreyHex,
+    },
+    pill: {
+      paddingVertical: SPACING.space_4,
+      paddingHorizontal: SPACING.space_12,
+      borderRadius: BORDERRADIUS.radius_8,
+    },
+    activePill: {
+      backgroundColor: COLORS.primaryOrangeHex,
+    },
+    pillText: {
+      color: COLORS.secondaryLightGreyHex,
+      fontFamily: FONTFAMILY.poppins_medium,
+      fontSize: FONTSIZE.size_12,
+    },
+    activePillText: {
+      color: COLORS.primaryWhiteHex,
+      fontFamily: FONTFAMILY.poppins_semibold,
+    },
+  });

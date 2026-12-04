@@ -118,8 +118,8 @@ const createStyles = (COLORS) => StyleSheet.create({
   calendarContainer: {
     backgroundColor: COLORS.primaryGreyHex,
     borderRadius: 15,
-    padding: SPACING.space_15,
-    margin: SPACING.space_15,
+    padding: SPACING.space_12,
+    marginTop: SPACING.space_10,
     overflow: 'hidden',
   },
   loadingContainer: {

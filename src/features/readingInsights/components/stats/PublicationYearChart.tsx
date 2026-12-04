@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Dimensions, ScrollView, ActivityIndicator } from 'react-native';
-import { BarChart } from 'react-native-chart-kit';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { SPACING, FONTFAMILY, FONTSIZE, BORDERRADIUS } from '../../../../theme/theme';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import { useStore } from '../../../../store/store';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
+import InteractiveBarChart from './charts/InteractiveBarChart';
+import { timeFrameToFrom } from './charts/statsChartUtils';
 
 interface PublicationYearChartProps {
   timeFrame: string;
@@ -51,7 +52,6 @@ function buildDecadeBuckets(points: ScatterPoint[]): DecadeBucket[] {
 const PublicationYearChart: React.FC<PublicationYearChartProps> = ({ timeFrame }) => {
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
-  const screenWidth = Dimensions.get('window').width;
 
   const userDetails = useStore((state) => state.userDetails);
 
@@ -66,19 +66,7 @@ const PublicationYearChart: React.FC<PublicationYearChartProps> = ({ timeFrame }
       try {
         const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-        // Map timeFrame → from/to date strings
-        const now = new Date();
-        let from: string | undefined;
-        if (timeFrame === 'last-week') {
-          const d = new Date(now);
-          d.setDate(d.getDate() - 7);
-          from = d.toISOString().split('T')[0];
-        } else if (timeFrame === 'last-month') {
-          const d = new Date(now);
-          d.setMonth(d.getMonth() - 1);
-          from = d.toISOString().split('T')[0];
-        }
-        // 'all-time' → no from param
+        const from = timeFrameToFrom(timeFrame);
 
         const params = new URLSearchParams({ timezone: userTimezone });
         if (from) params.set('from', from);
@@ -115,16 +103,6 @@ const PublicationYearChart: React.FC<PublicationYearChartProps> = ({ timeFrame }
       avgYear: totalCount ? Math.round(total / totalCount).toString() : '—',
     };
   }, [points]);
-
-  const chartData = useMemo(() => ({
-    labels:   buckets.map(b => b.decade),
-    datasets: [{ data: buckets.map(b => b.count) }],
-  }), [buckets]);
-
-  const chartWidth = Math.max(
-    screenWidth - SPACING.space_16 * 4,
-    buckets.length * 64,
-  );
 
   if (loading) {
     return (
@@ -164,28 +142,10 @@ const PublicationYearChart: React.FC<PublicationYearChartProps> = ({ timeFrame }
       </View>
 
       <View style={styles.card}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <BarChart
-            data={chartData}
-            width={chartWidth}
-            height={230}
-            yAxisLabel=""
-            yAxisSuffix=""
-            chartConfig={{
-              backgroundColor: 'transparent',
-              backgroundGradientFrom: COLORS.primaryDarkGreyHex,
-              backgroundGradientTo: COLORS.primaryDarkGreyHex,
-              decimalPlaces: 0,
-              color: (opacity = 1) => `rgba(255, 188, 66, ${opacity})`,
-              labelColor: () => COLORS.primaryWhiteHex,
-              barPercentage: 0.65,
-            }}
-            style={{ borderRadius: BORDERRADIUS.radius_8 }}
-            showValuesOnTopOfBars
-            fromZero
-            verticalLabelRotation={20}
-          />
-        </ScrollView>
+        <InteractiveBarChart
+          data={buckets.map((b) => ({ label: b.decade, value: b.count }))}
+          height={185}
+        />
         <Text style={styles.chartCaption}>Books read, grouped by publication decade</Text>
       </View>
     </View>

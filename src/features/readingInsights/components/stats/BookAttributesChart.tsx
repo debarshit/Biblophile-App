@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Dimensions, ActivityIndicator, TouchableOpacity } from 'react-native';
-import { PieChart } from 'react-native-chart-kit';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { AntDesign } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import { SPACING, FONTFAMILY, FONTSIZE, BORDERRADIUS } from '../../../../theme/theme';
@@ -10,6 +9,7 @@ import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import { shareToplatform } from '../../../../utils/share';
 import StatsStoryTemplate from '../../../../components/StatsStoryTemplate';
+import StackedRatioBar from './charts/StackedRatioBar';
 
 interface BookAttributesChartProps {
   timeFrame: string;
@@ -73,7 +73,6 @@ function timeFrameToFrom(timeFrame: string): string | undefined {
 const BookAttributesChart: React.FC<BookAttributesChartProps> = ({ timeFrame }) => {
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
-  const screenWidth = Dimensions.get('window').width;
   const userDetails = useStore((state) => state.userDetails);
 
   const [fictionData, setFictionData]   = useState<FictionItem[]>([]);
@@ -226,40 +225,18 @@ setLengthBuckets(mockLengthBuckets || []);
   // Extracted so it renders identically both on-screen and in the story template
   const chartContent = (
     <>
-    {/* Fiction vs Non-Fiction */}
+      {/* Fiction vs Non-Fiction */}
       {hasFiction && (
-        <>
+        <View style={styles.block}>
           <Text style={styles.title}>Fiction vs Non-Fiction</Text>
-          <View style={styles.card}>
-            <View style={styles.halfPieRow}>
-              <PieChart
-                data={fictionPieData}
-                width={screenWidth / 2}
-                height={160}
-                chartConfig={{ color: () => COLORS.primaryOrangeHex }}
-                accessor="population"
-                backgroundColor="transparent"
-                paddingLeft="10"
-                center={[20, 0]}
-                hasLegend={false}
-                absolute
-              />
-              <View style={styles.fictionLegend}>
-                {fictionData.map((f, i) => (
-                  <View key={i} style={styles.fictionRow}>
-                    <View style={[styles.dot, { backgroundColor: f.color }]} />
-                    <View>
-                      <Text style={styles.fictionLabel}>{f.name}</Text>
-                      <Text style={styles.fictionPct}>
-                        {totalFiction > 0 ? Math.round((f.count / totalFiction) * 100) : 0}% · {f.count} books
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-        </>
+          <StackedRatioBar
+            items={fictionData.map((f) => ({
+              label: f.name,
+              count: f.count,
+              color: f.color,
+            }))}
+          />
+        </View>
       )}
 
       {/* Length Breakdown */}
@@ -277,7 +254,7 @@ setLengthBuckets(mockLengthBuckets || []);
               {lengthBuckets.map((b, i) => {
                 const pct = totalLength > 0 ? Math.round((b.count / totalLength) * 100) : 0;
                 return (
-                  <View key={i} style={[styles.lengthBox, { borderTopColor: b.color, borderTopWidth: 3 }]}>
+                  <View key={i} style={[styles.lengthBox]}>
                     <Text style={[styles.lengthPct, { color: b.color }]}>{pct}%</Text>
                     <Text style={styles.lengthCount}>{b.count} books</Text>
                     <Text style={styles.lengthLabel}>{b.label}</Text>
@@ -327,9 +304,10 @@ export default BookAttributesChart;
 
 const createStyles = (COLORS: any) => StyleSheet.create({
   statContainer: {
-    backgroundColor: COLORS.primaryDarkGreyHex,//why not transparent
-    borderRadius: BORDERRADIUS.radius_8,
-    padding: SPACING.space_8,
+    backgroundColor: 'transparent',
+  },
+  block: {
+    gap: SPACING.space_10,
   },
   centered: {
     paddingVertical: SPACING.space_36,

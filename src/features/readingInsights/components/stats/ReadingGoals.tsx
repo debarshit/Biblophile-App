@@ -1,5 +1,6 @@
-import { Dimensions, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Feather } from '@expo/vector-icons';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import { useStore } from '../../../../store/store';
@@ -122,8 +123,45 @@ const ReadingGoals = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Reading Goals (2026)</Text>
-      
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>2026 Reading Goal</Text>
+        {isGoalSet && (
+          <View style={styles.headerActions}>
+            {showGoalTypeSelector && (
+              <View style={styles.miniToggle}>
+                {(['books', 'pages'] as const).map((type) => (
+                  <TouchableOpacity
+                    key={type}
+                    onPress={() => updateState({ activeType: type })}
+                    style={[
+                      styles.miniToggleBtn,
+                      state.activeType === type && styles.miniToggleBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.miniToggleText,
+                        state.activeType === type && styles.miniToggleTextActive,
+                      ]}
+                    >
+                      {type === 'books' ? 'Books' : 'Pages'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            <TouchableOpacity
+              style={[styles.resetIconBtn, state.isLoading && styles.disabled]}
+              onPress={handleReset}
+              disabled={state.isLoading}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Feather name="edit-2" size={14} color={COLORS.secondaryLightGreyHex} />
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
       {state.error && (
         <View style={styles.errorMessage}>
           <Text style={styles.errorText}>{state.error}</Text>
@@ -132,9 +170,9 @@ const ReadingGoals = () => {
 
       {!isGoalSet ? (
         !state.isFormVisible ? (
-          <View style={styles.section}>
+          <View style={styles.emptyRow}>
             <Text style={styles.promptText}>Set a reading goal for 2026</Text>
-            <TouchableOpacity style={styles.primaryButton} onPress={() => updateState({ isFormVisible: true })}>
+            <TouchableOpacity style={styles.compactPrimaryBtn} onPress={() => updateState({ isFormVisible: true })}>
               <Text style={styles.buttonText}>Set Goal</Text>
             </TouchableOpacity>
           </View>
@@ -185,17 +223,7 @@ const ReadingGoals = () => {
           </View>
         )
       ) : (
-        <View style={styles.section}>
-          {showGoalTypeSelector && (
-            <View style={styles.selectorWrapper}>
-              <CustomPicker
-                options={goalTypeOptions.filter(opt => state[opt.value].goal)}
-                selectedValue={state.activeType}
-                onValueChange={(value) => updateState({ activeType: value })}
-              />
-            </View>
-          )}
-          
+        <View style={styles.compactProgressWrap}>
           <View style={styles.progressInfo}>
             <Text style={styles.progressText}>
               <Text style={styles.progressBold}>{activeGoal.progress}</Text>
@@ -203,18 +231,10 @@ const ReadingGoals = () => {
             </Text>
             <Text style={styles.progressPercent}>{Math.round(progressPercentage)}%</Text>
           </View>
-          
+
           <View style={styles.progressBarBg}>
             <View style={[styles.progressBar, { width: `${progressPercentage}%` }]} />
           </View>
-          
-          <TouchableOpacity
-            style={[styles.resetButton, state.isLoading && styles.disabled]}
-            onPress={handleReset}
-            disabled={state.isLoading}
-          >
-            <Text style={styles.resetText}>Reset Goal</Text>
-          </TouchableOpacity>
         </View>
       )}
     </View>
@@ -223,29 +243,69 @@ const ReadingGoals = () => {
 
 export default ReadingGoals;
 
-const { width } = Dimensions.get('window');
-const containerWidth = Math.min(380, width - SPACING.space_32);
-
 const createStyles = (COLORS) => StyleSheet.create({
   container: {
     backgroundColor: COLORS.primaryDarkGreyHex,
-    padding: SPACING.space_16,
-    borderRadius: BORDERRADIUS.radius_10,
-    width: containerWidth,
-    alignSelf: 'center',
-    margin: SPACING.space_16,
-    shadowColor: COLORS.primaryBlackHex,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 5,
+    padding: SPACING.space_15,
+    borderRadius: BORDERRADIUS.radius_15,
+    borderWidth: 1,
+    borderColor: COLORS.secondaryDarkGreyHex,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.space_10,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.space_10,
   },
   title: {
-    fontSize: FONTSIZE.size_18,
-    marginBottom: SPACING.space_12,
+    fontSize: FONTSIZE.size_14,
     fontFamily: FONTFAMILY.poppins_semibold,
     color: COLORS.primaryWhiteHex,
-    textAlign: 'center',
+  },
+  miniToggle: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.secondaryDarkGreyHex,
+    borderRadius: BORDERRADIUS.radius_8,
+    padding: 2,
+  },
+  miniToggleBtn: {
+    paddingHorizontal: SPACING.space_8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  miniToggleBtnActive: {
+    backgroundColor: COLORS.primaryOrangeHex,
+  },
+  miniToggleText: {
+    fontSize: FONTSIZE.size_10,
+    fontFamily: FONTFAMILY.poppins_medium,
+    color: COLORS.secondaryLightGreyHex,
+  },
+  miniToggleTextActive: {
+    color: COLORS.primaryWhiteHex,
+  },
+  resetIconBtn: {
+    padding: SPACING.space_4,
+  },
+  emptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.space_12,
+  },
+  compactPrimaryBtn: {
+    backgroundColor: COLORS.primaryOrangeHex,
+    paddingVertical: SPACING.space_8,
+    paddingHorizontal: SPACING.space_15,
+    borderRadius: BORDERRADIUS.radius_8,
+  },
+  compactProgressWrap: {
+    gap: SPACING.space_4,
   },
   errorMessage: {
     backgroundColor: COLORS.primaryRedHex,
@@ -265,11 +325,10 @@ const createStyles = (COLORS) => StyleSheet.create({
     borderRadius: BORDERRADIUS.radius_8,
   },
   promptText: {
-    fontSize: FONTSIZE.size_14,
-    marginBottom: SPACING.space_10,
+    fontSize: FONTSIZE.size_12,
     color: COLORS.secondaryLightGreyHex,
     fontFamily: FONTFAMILY.poppins_regular,
-    textAlign: 'center',
+    flex: 1,
   },
   row: {
     flexDirection: 'row',

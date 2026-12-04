@@ -47,8 +47,6 @@ const createStyles = (COLORS: any) => StyleSheet.create({
     borderRadius: BORDERRADIUS.radius_15,
     paddingVertical: SPACING.space_12,
     paddingHorizontal: SPACING.space_16,
-    marginHorizontal: SPACING.space_16,
-    marginVertical: SPACING.space_8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
