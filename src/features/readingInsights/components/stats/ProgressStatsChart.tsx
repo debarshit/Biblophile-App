@@ -8,6 +8,7 @@ import { shareToplatform } from '../../../../utils/share';
 import StatsStoryTemplate from '../../../../components/StatsStoryTemplate';
 import DonutChart from './charts/DonutChart';
 import { CHART_COLORS } from './charts/statsChartUtils';
+import EmptyStatState from './EmptyStatState';
 
 interface ProgressStatsChartProps {
   readingStatusData: any[];
@@ -23,7 +24,12 @@ const ProgressStatsChart: React.FC<ProgressStatsChartProps> = ({ readingStatusDa
     return (
       <View style={styles.statContainer}>
         <Text style={styles.title}>Reading Progress</Text>
-        <Text style={styles.emptyText}>No reading status data available</Text>
+        <EmptyStatState
+          icon="pie-chart-outline"
+          variant="ring"
+          title="No shelf progress yet"
+          subtitle="Start tracking books as Currently Reading, Finished, or Want to Read."
+        />
       </View>
     );
   }

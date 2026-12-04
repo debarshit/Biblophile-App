@@ -7,6 +7,7 @@ import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import StackedRatioBar from './charts/StackedRatioBar';
 import { timeFrameToFrom } from './charts/statsChartUtils';
+import EmptyStatState from './EmptyStatState';
 
 interface FormatBreakdownChartProps {
   timeFrame: string;
@@ -90,9 +91,17 @@ const FormatBreakdownChart: React.FC<FormatBreakdownChartProps> = ({ timeFrame }
     return (
       <View style={styles.statContainer}>
         <Text style={styles.title}>Formats</Text>
-        <Text style={styles.emptyText}>
-          {error ? 'Failed to load data.' : 'No format data yet.'}
-        </Text>
+        <EmptyStatState
+          icon="layers-outline"
+          variant="pills"
+          isError={Boolean(error)}
+          title={error ? 'Could not load formats' : 'No format breakdown yet'}
+          subtitle={
+            error
+              ? 'Something went wrong while fetching your format stats.'
+              : 'Track whether you read in print, ebook, or audio to see your mix.'
+          }
+        />
       </View>
     );
   }

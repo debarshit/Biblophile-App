@@ -5,6 +5,7 @@ import { useTheme } from '../../../../contexts/ThemeContext';
 import { useStore } from '../../../../store/store';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
+import EmptyStatState from './EmptyStatState';
 
 interface RatingsDistributionChartProps {
   timeFrame: string;
@@ -90,10 +91,19 @@ const RatingsDistributionChart: React.FC<RatingsDistributionChartProps> = ({ tim
 
   if (error || !hasData) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>
-          {error ? 'Failed to load data.' : 'No ratings yet.'}
-        </Text>
+      <View style={styles.statContainer}>
+        <Text style={styles.title}>Ratings Distribution</Text>
+        <EmptyStatState
+          icon="star-outline"
+          variant="bars-vertical"
+          isError={Boolean(error)}
+          title={error ? 'Could not load ratings' : 'No book ratings yet'}
+          subtitle={
+            error
+              ? 'Something went wrong while fetching your ratings.'
+              : 'Rate the books you finish to see your scoring distribution.'
+          }
+        />
       </View>
     );
   }

@@ -4,6 +4,7 @@ import { SPACING, FONTFAMILY, FONTSIZE } from '../../../../theme/theme';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import DonutChart from './charts/DonutChart';
 import { CHART_COLORS } from './charts/statsChartUtils';
+import EmptyStatState from './EmptyStatState';
 
 interface EmotionStatsChartProps {
   userAverageEmotions: any[];
@@ -18,7 +19,12 @@ const EmotionStatsChart: React.FC<EmotionStatsChartProps> = ({ userAverageEmotio
     return (
       <View style={styles.statContainer}>
         <Text style={styles.title}>Reading Emotions</Text>
-        <Text style={styles.emptyText}>No emotions data available</Text>
+        <EmptyStatState
+          icon="happy-outline"
+          variant="ring"
+          title="No reading moods yet"
+          subtitle="Tag how books make you feel when logging or reviewing to map your moods."
+        />
       </View>
     );
   }

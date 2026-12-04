@@ -17,12 +17,22 @@ const goalTypeOptions: PickerOption[] = [
 const ReadingGoals = () => {
   const analytics = useAnalytics();
   const userDetails = useStore((state: any) => state.userDetails);
-  const userId = userDetails[0].userId;
-  const token = userDetails[0].accessToken;
+  const userId = userDetails[0]?.userId;
+  const token = userDetails[0]?.accessToken;
+  const currentYear = new Date().getFullYear();
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
-  const [state, setState] = useState({
+  const [state, setState] = useState<{
+    books: { goal: string; progress: number };
+    pages: { goal: string; progress: number };
+    activeType: 'books' | 'pages';
+    isGoalSet: boolean;
+    isFormVisible: boolean;
+    isLoading: boolean;
+    isResetting: boolean;
+    error: string | null;
+  }>({
     books: { goal: '', progress: 0 },
     pages: { goal: '', progress: 0 },
     activeType: 'books',
@@ -34,8 +44,9 @@ const ReadingGoals = () => {
   });
 
   const activeGoal = state[state.activeType];
-  const progressPercentage = activeGoal.goal && activeGoal.progress 
-    ? Math.min((activeGoal.progress / activeGoal.goal) * 100, 100) : 0;
+  const numericGoal = Number(activeGoal.goal);
+  const progressPercentage = numericGoal > 0 && activeGoal.progress
+    ? Math.min((activeGoal.progress / numericGoal) * 100, 100) : 0;
   const showGoalTypeSelector = state.isGoalSet && state.books.goal && state.pages.goal;
   const isGoalSet = state.isGoalSet && !state.isResetting;
 
@@ -43,48 +54,63 @@ const ReadingGoals = () => {
     setState(prev => ({ ...prev, ...updates }));
 
   const fetchGoalData = useCallback(async () => {
-    if (state.isResetting || !userId) return;
-    
+    if (!userId || !token) return;
+
     updateState({ isLoading: true, error: null });
-    
+
     try {
       const [goalsRes, progressRes] = await Promise.all([
         instance.get(requests.fetchUserGoals, { headers: { Authorization: `Bearer ${token}` }}),
         instance.get(requests.fetchCurrentProgress, { headers: { Authorization: `Bearer ${token}` }})
       ]);
-  
+
       const goals = goalsRes.data.data?.goals || {};
       const progress = progressRes.data.data || {};
-      
-      let activeType = 'books';
-      if (!goals.booksGoal?.goal && goals.pagesGoal?.goal) activeType = 'pages';
-      else if (goals.booksGoal?.goal && goals.pagesGoal?.goal) activeType = state.activeType;
 
-      updateState({
-        books: { goal: goals.booksGoal?.goal || '', progress: progress.progressBooks || 0 },
-        pages: { goal: goals.pagesGoal?.goal || '', progress: Number(progress.progressPages) || 0 },
-        activeType,
-        isGoalSet: !!(goals.booksGoal?.goal || goals.pagesGoal?.goal),
-        isLoading: false
+      setState(prev => {
+        let nextActiveType: 'books' | 'pages' = prev.activeType as 'books' | 'pages';
+        if (!goals.booksGoal?.goal && goals.pagesGoal?.goal) nextActiveType = 'pages';
+        else if (goals.booksGoal?.goal && !goals.pagesGoal?.goal) nextActiveType = 'books';
+
+        return {
+          ...prev,
+          books: {
+            goal: goals.booksGoal?.goal ? String(goals.booksGoal.goal) : '',
+            progress: Number(progress.progressBooks) || 0,
+          },
+          pages: {
+            goal: goals.pagesGoal?.goal ? String(goals.pagesGoal.goal) : '',
+            progress: Number(progress.progressPages) || 0,
+          },
+          activeType: nextActiveType,
+          isGoalSet: !!(goals.booksGoal?.goal || goals.pagesGoal?.goal),
+          isLoading: false,
+        };
       });
-    } catch (error) {
+    } catch (error: any) {
       updateState({ error: `Failed to fetch data: ${error.message || 'Unknown error'}`, isLoading: false });
     }
-  }, [state.isResetting, userId, state.activeType, token]);  
+  }, [userId, token]);
 
   const handleSubmit = async () => {
-    const goalValue = activeGoal.goal;
-    
-    if (!goalValue || !userId) {
-      updateState({ error: !userId ? 'User ID not found' : 'Please enter a valid goal' });
+    const rawGoal = String(activeGoal.goal ?? '').trim();
+    const parsedGoal = Number(rawGoal);
+
+    if (!userId) {
+      updateState({ error: 'User ID not found' });
+      return;
+    }
+
+    if (!/^\d+$/.test(rawGoal) || !Number.isInteger(parsedGoal) || parsedGoal <= 0) {
+      updateState({ error: 'Please enter a valid positive whole number' });
       return;
     }
 
     updateState({ isLoading: true, error: null });
-    
+
     try {
-      const res = await instance.post(requests.submitGoal, 
-        { goal: goalValue, goalType: state.activeType },
+      const res = await instance.post(requests.submitGoal,
+        { goal: parsedGoal, goalType: state.activeType },
         { headers: { Authorization: `Bearer ${token}` }}
       );
 
@@ -95,17 +121,13 @@ const ReadingGoals = () => {
       } else {
         throw new Error(res.data.data?.message || 'Failed to submit goal');
       }
-    } catch (error) {
+    } catch (error: any) {
       updateState({ error: `Error: ${error.message || 'Unknown error'}`, isLoading: false });
     }
   };
 
   const handleReset = () => {
     updateState({
-      books: { goal: '', progress: 0 },
-      pages: { goal: '', progress: 0 },
-      activeType: 'books',
-      isGoalSet: false,
       isResetting: true,
       isFormVisible: true,
       error: null
@@ -113,18 +135,18 @@ const ReadingGoals = () => {
   };
 
   const handleCancel = () => {
-    updateState({ isResetting: false, isFormVisible: false });
+    updateState({ isResetting: false, isFormVisible: false, error: null });
     fetchGoalData();
   };
 
   useEffect(() => {
-    if (!state.isResetting && userId) fetchGoalData();
-  }, [fetchGoalData, state.isResetting, userId]);
+    if (userId && token) fetchGoalData();
+  }, [fetchGoalData, userId, token]);
 
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>2026 Reading Goal</Text>
+        <Text style={styles.title}>{currentYear} Reading Goal</Text>
         {isGoalSet && (
           <View style={styles.headerActions}>
             {showGoalTypeSelector && (
@@ -171,7 +193,7 @@ const ReadingGoals = () => {
       {!isGoalSet ? (
         !state.isFormVisible ? (
           <View style={styles.emptyRow}>
-            <Text style={styles.promptText}>Set a reading goal for 2026</Text>
+            <Text style={styles.promptText}>Set a reading goal for {currentYear}</Text>
             <TouchableOpacity style={styles.compactPrimaryBtn} onPress={() => updateState({ isFormVisible: true })}>
               <Text style={styles.buttonText}>Set Goal</Text>
             </TouchableOpacity>
@@ -184,7 +206,7 @@ const ReadingGoals = () => {
                 <CustomPicker
                   options={goalTypeOptions}
                   selectedValue={state.activeType}
-                  onValueChange={(value) => updateState({ activeType: value })}
+                  onValueChange={(value) => updateState({ activeType: value as 'books' | 'pages' })}
                 />
               </View>
             </View>
@@ -243,7 +265,7 @@ const ReadingGoals = () => {
 
 export default ReadingGoals;
 
-const createStyles = (COLORS) => StyleSheet.create({
+const createStyles = (COLORS: any) => StyleSheet.create({
   container: {
     backgroundColor: COLORS.primaryDarkGreyHex,
     padding: SPACING.space_15,

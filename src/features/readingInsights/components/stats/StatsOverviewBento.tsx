@@ -24,9 +24,6 @@ const StatsOverviewBento: React.FC<StatsOverviewBentoProps> = ({
     <View style={styles.row}>
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <View style={styles.iconBadge}>
-            <Ionicons name="book-outline" size={16} color={COLORS.primaryOrangeHex} />
-          </View>
           <Text style={styles.label}>Books ({year})</Text>
         </View>
         {loading ? (
@@ -38,9 +35,6 @@ const StatsOverviewBento: React.FC<StatsOverviewBentoProps> = ({
 
       <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <View style={styles.iconBadge}>
-            <Ionicons name="document-text-outline" size={16} color={COLORS.primaryOrangeHex} />
-          </View>
           <Text style={styles.label}>Pages ({year})</Text>
         </View>
         {loading ? (
@@ -75,14 +69,6 @@ const createStyles = (COLORS: any) =>
       alignItems: 'center',
       gap: SPACING.space_8,
       marginBottom: SPACING.space_8,
-    },
-    iconBadge: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: COLORS.primaryOrangeHex + '1A',
-      alignItems: 'center',
-      justifyContent: 'center',
     },
     label: {
       fontFamily: FONTFAMILY.poppins_medium,

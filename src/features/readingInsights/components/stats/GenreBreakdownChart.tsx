@@ -6,6 +6,7 @@ import { useStore } from '../../../../store/store';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import { CHART_COLORS, timeFrameToFrom } from './charts/statsChartUtils';
+import EmptyStatState from './EmptyStatState';
 
 interface GenreBreakdownChartProps {
   timeFrame: string;
@@ -79,9 +80,17 @@ const GenreBreakdownChart: React.FC<GenreBreakdownChartProps> = ({ timeFrame }) 
     return (
       <View style={styles.statContainer}>
         <Text style={styles.title}>Genres</Text>
-        <Text style={styles.emptyText}>
-          {error ? 'Failed to load data.' : 'No genre data yet.'}
-        </Text>
+        <EmptyStatState
+          icon="pricetags-outline"
+          variant="bars-horizontal"
+          isError={Boolean(error)}
+          title={error ? 'Could not load genres' : 'Your genre map is waiting'}
+          subtitle={
+            error
+              ? 'Something went wrong while fetching your genre stats.'
+              : 'Add books to your shelves to see which genres you gravitate toward.'
+          }
+        />
       </View>
     );
   }

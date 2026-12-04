@@ -7,6 +7,7 @@ import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import InteractiveBarChart from './charts/InteractiveBarChart';
 import { timeFrameToFrom } from './charts/statsChartUtils';
+import EmptyStatState from './EmptyStatState';
 
 interface PublicationYearChartProps {
   timeFrame: string;
@@ -114,10 +115,19 @@ const PublicationYearChart: React.FC<PublicationYearChartProps> = ({ timeFrame }
 
   if (error || !points.length) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>
-          {error ? 'Failed to load data.' : 'No publication data yet.'}
-        </Text>
+      <View style={styles.statContainer}>
+        <Text style={styles.title}>Publication Era</Text>
+        <EmptyStatState
+          icon="time-outline"
+          variant="bars-vertical"
+          isError={Boolean(error)}
+          title={error ? 'Could not load eras' : 'No publication eras yet'}
+          subtitle={
+            error
+              ? 'Something went wrong while fetching publication year data.'
+              : 'Add books to your shelf to discover which decades you read from most.'
+          }
+        />
       </View>
     );
   }

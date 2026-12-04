@@ -5,6 +5,7 @@ import { useTheme } from '../../../../contexts/ThemeContext';
 import { useStore } from '../../../../store/store';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
+import EmptyStatState from './EmptyStatState';
 
 interface TopAuthorsChartProps {
   timeFrame: string;
@@ -80,10 +81,19 @@ const TopAuthorsChart: React.FC<TopAuthorsChartProps> = ({ timeFrame }) => {
 
   if (error || authors.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>
-          {error ? 'Failed to load data.' : 'No author data yet.'}
-        </Text>
+      <View style={styles.statContainer}>
+        <Text style={styles.title}>Top Authors</Text>
+        <EmptyStatState
+          icon="people-outline"
+          variant="bars-horizontal"
+          isError={Boolean(error)}
+          title={error ? 'Could not load authors' : 'No favorite authors yet'}
+          subtitle={
+            error
+              ? 'Something went wrong while fetching your top authors.'
+              : 'Read and log more books to see your most-read authors.'
+          }
+        />
       </View>
     );
   }

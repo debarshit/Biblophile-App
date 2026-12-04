@@ -10,6 +10,7 @@ import requests from '../../../../services/requests';
 import { shareToplatform } from '../../../../utils/share';
 import StatsStoryTemplate from '../../../../components/StatsStoryTemplate';
 import StackedRatioBar from './charts/StackedRatioBar';
+import EmptyStatState from './EmptyStatState';
 
 interface BookAttributesChartProps {
   timeFrame: string;
@@ -205,8 +206,15 @@ setLengthBuckets(mockLengthBuckets || []);
 
   if (error) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Failed to load data.</Text>
+      <View style={styles.statContainer}>
+        <Text style={styles.title}>Book Profile</Text>
+        <EmptyStatState
+          icon="book-outline"
+          variant="pills"
+          isError={true}
+          title="Could not load book profile"
+          subtitle="Something went wrong while fetching fiction and length data."
+        />
       </View>
     );
   }
@@ -216,8 +224,14 @@ setLengthBuckets(mockLengthBuckets || []);
 
   if (!hasFiction && !hasLength) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>No book data yet.</Text>
+      <View style={styles.statContainer}>
+        <Text style={styles.title}>Book Profile</Text>
+        <EmptyStatState
+          icon="book-outline"
+          variant="pills"
+          title="No book profile yet"
+          subtitle="Log books to see your fiction vs. non-fiction split and preferred page lengths."
+        />
       </View>
     );
   }

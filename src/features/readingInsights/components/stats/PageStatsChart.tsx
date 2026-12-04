@@ -6,6 +6,7 @@ import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import InteractiveBarChart from './charts/InteractiveBarChart';
+import EmptyStatState from './EmptyStatState';
 
 interface PageStatsChartProps {
   pagesRead: any[];
@@ -96,7 +97,12 @@ const PageStatsChart: React.FC<PageStatsChartProps> = ({
         <Text style={styles.title}>
           Pages Read ({timeFrame === 'last-week' ? 'Last 7 Days' : 'Last 30 Days'})
         </Text>
-        <Text style={styles.emptyText}>No reading pages logged in this period.</Text>
+        <EmptyStatState
+          icon="bar-chart-outline"
+          variant="bars-vertical"
+          title="No pages logged in this period"
+          subtitle="Log your daily reading progress or switch the timeframe above."
+        />
       </View>
     );
   }
