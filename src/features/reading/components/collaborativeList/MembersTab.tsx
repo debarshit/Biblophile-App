@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Modal,
     Pressable,
@@ -50,13 +50,16 @@ const MembersTab: React.FC<Props> = ({
     const [selectedMember, setSelectedMember] = useState<Member | null>(null);
     const [menuVisible, setMenuVisible] = useState(false);
 
+    const accessTokenRef = useRef(accessToken);
+    accessTokenRef.current = accessToken;
+
     const s = useMemo(() => createStyles(colors), [colors]);
 
     const fetchMembers = useCallback(async () => {
         setLoading(true);
         try {
             const res = await instance.get(requests.getListMembers(tagId), {
-                headers: { Authorization: `Bearer ${accessToken}` },
+                headers: { Authorization: `Bearer ${accessTokenRef.current}` },
             });
             setMembers(res?.data?.data?.members ?? []);
         } catch {
@@ -64,18 +67,18 @@ const MembersTab: React.FC<Props> = ({
         } finally {
             setLoading(false);
         }
-    }, [accessToken, tagId]);
+    }, [tagId]);
 
     const fetchPending = useCallback(async () => {
         try {
             const res = await instance.get(requests.getPendingRequests(tagId), {
-                headers: { Authorization: `Bearer ${accessToken}` },
+                headers: { Authorization: `Bearer ${accessTokenRef.current}` },
             });
             setPending(res?.data?.data?.pending ?? []);
         } catch {
             setPending([]);
         }
-    }, [accessToken, tagId]);
+    }, [tagId]);
 
     useEffect(() => {
         fetchMembers();

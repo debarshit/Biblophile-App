@@ -70,6 +70,7 @@ const TagShelfScreen: React.FC<Props> = ({ route, navigation }) => {
     const {
         activeTab,
         setActiveTab,
+        metaLoaded,
         isCollaborative,
         listSettings,
         myMembership,
@@ -142,10 +143,10 @@ const TagShelfScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
     ), [resolvedUserData?.isPageOwner, isCollaborative, COLORS.primaryWhiteHex, styles]);
 
-    if (isFetchingUser) {
+    if (isFetchingUser || !metaLoaded) {
         return (
             <SafeAreaView style={styles.container}>
-                <HeaderBar showBackButton title="" />
+                <HeaderBar showBackButton title={tagName ?? ''} />
                 <View style={styles.centered}>
                     <Text style={styles.loadingText}>Loading shelf…</Text>
                 </View>

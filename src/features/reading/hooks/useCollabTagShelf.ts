@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import instance from '../../../services/axios';
 import requests from '../../../services/requests';
 
@@ -34,9 +34,15 @@ export function useCollabTagShelf({
     const [enableCollabError, setEnableCollabError] =
         useState('');
 
+    const accessTokenRef = useRef(accessToken);
+    accessTokenRef.current = accessToken;
+
     const fetchMeta = useCallback(async () => {
-        if (!tagId) return;
-        if (!accessToken) return;
+        const token = accessTokenRef.current;
+        if (!tagId || !token) {
+            setMetaLoaded(true);
+            return;
+        }
         try {
             setLoadingMeta(true);
 
@@ -44,7 +50,7 @@ export function useCollabTagShelf({
                 requests.getListMeta(tagId.toString()),
                 {
                     headers: {
-                        Authorization: `Bearer ${accessToken}`,
+                        Authorization: `Bearer ${token}`,
                     },
                 }
             );
@@ -72,7 +78,7 @@ export function useCollabTagShelf({
             setMetaLoaded(true);
             setLoadingMeta(false);
         }
-    }, [tagId, accessToken]);
+    }, [tagId]);
 
     useEffect(() => {
         setActiveTab('books');
@@ -87,7 +93,7 @@ export function useCollabTagShelf({
         setMyMembership(null);
 
         fetchMeta();
-    }, [fetchMeta]);
+    }, [tagId, fetchMeta]);
 
     const enableCollaboration =
         useCallback(async () => {

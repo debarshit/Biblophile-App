@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import instance from '../../../services/axios';
 import requests from '../../../services/requests';
-import { useShelfUser } from './useShelfUser';
 import { Book, ShelfUser, Visibility } from '../types';
 
 interface UseTagShelfOptions {
@@ -29,10 +28,16 @@ export function useTagShelf({
     const [currentVisibility, setCurrentVisibility] =
         useState<Visibility>('everyone');
 
+    const accessTokenRef = useRef(accessToken);
+    accessTokenRef.current = accessToken;
+
+    const requestIdRef = useRef(0);
+    const effectiveUserId = isCollaborative ? undefined : userData?.userId;
+
     const fetchPage = useCallback(async (pageNum: number) => {
-        if (pageNum === 0) {
-          setInitialLoaded(true);
-        }
+        const requestId = ++requestIdRef.current;
+        const token = accessTokenRef.current;
+
         try {
             setLoading(true);
 
@@ -46,8 +51,8 @@ export function useTagShelf({
                 ),
                 {
                     headers: {
-                        Authorization: accessToken
-                            ? `Bearer ${accessToken}`
+                        Authorization: token
+                            ? `Bearer ${token}`
                             : '',
                     },
                     params: {
@@ -60,18 +65,22 @@ export function useTagShelf({
                 requests.fetchBooksByTag(tagId),
                 {
                     headers: {
-                        Authorization: accessToken
-                            ? `Bearer ${accessToken}`
+                        Authorization: token
+                            ? `Bearer ${token}`
                             : '',
                     },
                     params: {
                         userId:
-                            userData?.userId,
+                            effectiveUserId,
                         limit,
                         offset,
                     },
                 }
             );
+
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
 
             const newBooks: Book[] =
                 response.data?.data?.books ?? [];
@@ -82,6 +91,15 @@ export function useTagShelf({
             );
 
             setBooks((prev) => {
+                if (pageNum === 0) {
+                    const seen = new Set<number>();
+                    return newBooks.filter((b) => {
+                        if (seen.has(b.bookId)) return false;
+                        seen.add(b.bookId);
+                        return true;
+                    });
+                }
+
                 const ids = new Set(prev.map((b) => b.bookId));
 
                 const filtered = newBooks.filter(
@@ -91,35 +109,55 @@ export function useTagShelf({
                 return [...prev, ...filtered];
             });
 
-            if (newBooks.length < limit) {
-                setHasMore(false);
+            setHasMore(newBooks.length >= limit);
+            if (pageNum === 0) {
+                setInitialLoaded(true);
             }
         } catch (error) {
-            console.error('Failed to fetch tag books:', error);
+            if (requestId === requestIdRef.current) {
+                console.error('Failed to fetch tag books:', error);
+                if (pageNum === 0) {
+                    setInitialLoaded(true);
+                }
+            }
         } finally {
-            setLoading(false);
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
         },[
             tagId,
-            accessToken,
-            userData?.userId,
+            effectiveUserId,
             isCollaborative,
         ]
     );
 
-    useEffect(() => {
-        setBooks([]);
-        setPage(0);
-        setHasMore(true);
-    }, [tagId, userData?.userId, isCollaborative]);
+    const prevResetKeyRef = useRef<string | null>(null);
+    const resetKey = `${tagId}:${effectiveUserId ?? ''}:${isCollaborative}`;
 
     useEffect(() => {
-         if (!isCollaborative && !userData?.userId) {
+        if (prevResetKeyRef.current !== resetKey) {
+            prevResetKeyRef.current = resetKey;
+            requestIdRef.current += 1;
+            setBooks([]);
+            setHasMore(true);
+            setInitialLoaded(false);
+            if (page !== 0) {
+                setPage(0);
+                return;
+            }
+        }
+
+        if (!metaLoaded) {
+            return;
+        }
+
+        if (!isCollaborative && !effectiveUserId) {
             return;
         }
 
         fetchPage(page);
-    }, [page, tagId, userData?.userId, metaLoaded, isCollaborative, fetchPage]);
+    }, [page, resetKey, metaLoaded, isCollaborative, effectiveUserId, fetchPage]);
 
     const loadMore = useCallback(() => {
         if (!initialLoaded) return;
@@ -166,9 +204,14 @@ export function useTagShelf({
         }
     }, [page, fetchPage]);
 
+    const isInitialPending =
+        metaLoaded &&
+        (isCollaborative || Boolean(effectiveUserId)) &&
+        !initialLoaded;
+
     return {
         books,
-        loading,
+        loading: loading || isInitialPending,
         hasMore,
         currentVisibility,
         loadMore,

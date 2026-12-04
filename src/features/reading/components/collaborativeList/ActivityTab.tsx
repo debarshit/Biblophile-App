@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { BORDERRADIUS, FONTFAMILY, FONTSIZE, SPACING } from '../../../../theme/theme';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { BORDERRADIUS, COLORS, FONTFAMILY, FONTSIZE, SPACING } from '../../../../theme/theme';
 import instance from '../../../../services/axios';
 import requests from '../../../../services/requests';
 import { ACTION_LABELS } from './Constants';
@@ -19,6 +19,9 @@ const ActivityTab: React.FC<Props> = ({ tagId, accessToken, colors }) => {
     const [hasMore, setHasMore] = useState(true);
     const [offset, setOffset] = useState(0);
 
+    const accessTokenRef = useRef(accessToken);
+    accessTokenRef.current = accessToken;
+
     const s = useMemo(() => createStyles(colors), [colors]);
 
     const fetchActivity = useCallback(
@@ -26,7 +29,7 @@ const ActivityTab: React.FC<Props> = ({ tagId, accessToken, colors }) => {
             setLoading(true);
             try {
                 const res = await instance.get(requests.getListActivity(tagId), {
-                    headers: { Authorization: `Bearer ${accessToken}` },
+                    headers: { Authorization: `Bearer ${accessTokenRef.current}` },
                     params: { limit: 20, offset: off },
                 });
                 const newItems: ActivityItem[] = res.data.data.activity;
@@ -39,7 +42,7 @@ const ActivityTab: React.FC<Props> = ({ tagId, accessToken, colors }) => {
                 setLoading(false);
             }
         },
-        [accessToken, tagId]
+        [tagId]
     );
 
     useEffect(() => {
@@ -62,7 +65,15 @@ const ActivityTab: React.FC<Props> = ({ tagId, accessToken, colors }) => {
         <ScrollView showsVerticalScrollIndicator={false}>
             {items.map(item => (
                 <View key={item.id} style={s.row}>
-                    <View style={s.avatar} />
+                    {item.userProfilePic ? (
+                        <Image
+                            source={{ uri: item.userProfilePic }}
+                            style={s.avatar}
+                            resizeMode="cover"
+                        />
+                    ) : (
+                        <View style={s.avatar} />
+                    )}
                     <View style={s.info}>
                         <Text style={s.text}>
                             <Text style={s.name}>{item.userName} </Text>
@@ -127,7 +138,7 @@ const createStyles = (colors: any) =>
             fontSize: FONTSIZE.size_12,
             lineHeight: 20,
         },
-        name: { color: '#fff', fontFamily: FONTFAMILY.poppins_semibold },
+        name: { color: COLORS.secondaryLightGreyHex, fontFamily: FONTFAMILY.poppins_semibold },
         action: { color: colors.secondaryLightGreyHex },
         workTitle: { color: colors.primaryOrangeHex },
         time: {
