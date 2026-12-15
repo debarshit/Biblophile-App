@@ -46,6 +46,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FriendActivityPreview from '../components/FriendActivityPreview';
 import { ResponsiveContainer } from '../../../utils/responsive';
+import { HolidayGreetingBanner, SnowOverlay } from '../../../seasonal/christmas';
 
 interface Spotlight {
   Id: string | number;
@@ -180,6 +181,7 @@ const HomeScreen = ({navigation}: any) => {
     <SafeAreaView style={styles.ScreenContainer} edges={['top', 'left', 'right']}>
 
       <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={COLORS.primaryBlackHex} />
+      <SnowOverlay />
       {showConfetti && <ConfettiCannon count={200} origin={{ x: -10, y: 0 }} />}
 
       <Animated.ScrollView
@@ -227,6 +229,8 @@ const HomeScreen = ({navigation}: any) => {
               </View>
             }
           />
+
+          <HolidayGreetingBanner />
 
           <StreakWeeklyProgress userDetails={userDetails} onFullWeekComplete={() => setShowConfetti(true)} />
 

@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import GradientBGIcon from './GradientBGIcon';
 import { useTheme } from '../contexts/ThemeContext';
 import CityModal from '../features/bookshop/components/CityModal';
+import { FestiveLogoBadge } from '../seasonal/christmas';
 
 interface HeaderBarProps {
   title?: string;
@@ -69,14 +70,17 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           />
         </TouchableOpacity>
       ) : showLogo ? (
-        <Image
-          source={{
-            uri: scheme === 'dark'
-              ? "https://ik.imagekit.io/umjnzfgqh/biblophile/common_assets/logos/Biblophile%20logo%20-%20white.png"
-              : "https://ik.imagekit.io/umjnzfgqh/biblophile/common_assets/logos/Biblophile%20logo%20-%20black.png",
-          }}
-          style={styles.Image}
-        />
+        <View style={{ position: 'relative' }}>
+          <Image
+            source={{
+              uri: scheme === 'dark'
+                ? "https://ik.imagekit.io/umjnzfgqh/biblophile/common_assets/logos/Biblophile%20logo%20-%20white.png"
+                : "https://ik.imagekit.io/umjnzfgqh/biblophile/common_assets/logos/Biblophile%20logo%20-%20black.png",
+            }}
+            style={styles.Image}
+          />
+          <FestiveLogoBadge />
+        </View>
       ) : (
         <View style={{ width: SPACING.space_36 }} />
       )}
