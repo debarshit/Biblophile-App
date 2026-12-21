@@ -43,6 +43,7 @@ interface CityEvent {
   ticketPrice?: number | string;
   requiresTicketing?: boolean | number;
   capacity?: number;
+  spotsRemaining?: number | null;
   cityName?: string;
 }
 
@@ -74,6 +75,7 @@ export default function EventModal({
   const { isFromIndia } = useCity();
   const currencySymbol = isFromIndia === false ? '$' : '₹';
   const [isBooking, setIsBooking] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
@@ -170,6 +172,25 @@ export default function EventModal({
   const rawPrice = event.ticketPrice ?? event.price;
   const isPaid = Boolean(rawPrice && Number(rawPrice) > 0);
   const displayPrice = isPaid ? Number(rawPrice) : 0;
+  const spotsRemaining: number | null =
+    typeof event.spotsRemaining === 'number' ? event.spotsRemaining : null;
+  const isSoldOut = spotsRemaining !== null && spotsRemaining <= 0;
+  const maxQuantity = spotsRemaining !== null ? Math.max(1, Math.min(10, spotsRemaining)) : 10;
+  const totalDisplayPrice = Math.round(displayPrice * quantity * 100) / 100;
+
+  const openMyTicketsWebView = () => {
+    if (!user?.accessToken) {
+      Alert.alert('Sign In Required', 'Please sign in to view your tickets.');
+      return;
+    }
+    const ssoUrl = `https://biblophile.com/auth/webview-sso?token=${encodeURIComponent(
+      user.accessToken
+    )}&redirect=${encodeURIComponent('/dashboard/my-tickets')}`;
+    onClose();
+    setTimeout(() => {
+      navigation.navigate('CommonWebView', { url: ssoUrl, title: 'My Event Tickets' });
+    }, 300);
+  };
 
   const handleBookTicket = async () => {
     if (!user?.accessToken) {
@@ -192,6 +213,14 @@ export default function EventModal({
     const attendeeEmail = user.userEmail || user.email || '';
     const attendeePhone = user.userPhone || user.phone || '9999999999';
 
+    if (!attendeeEmail) {
+      Alert.alert(
+        'Email Required',
+        'Please add an email address to your profile before booking event tickets.'
+      );
+      return;
+    }
+
     setIsBooking(true);
 
     if (isPaid) {
@@ -199,7 +228,8 @@ export default function EventModal({
         event_id: event.id,
         title: event.title,
         isPaid: true,
-        price: displayPrice,
+        price: totalDisplayPrice,
+        quantity,
       });
 
       try {
@@ -209,6 +239,7 @@ export default function EventModal({
             attendeeName,
             attendeeEmail,
             attendeePhone,
+            quantity,
             returnUrl: 'https://biblophile.com/dashboard/my-tickets',
           },
           {
@@ -237,6 +268,7 @@ export default function EventModal({
         event_id: event.id,
         title: event.title,
         isPaid: false,
+        quantity,
       });
 
       try {
@@ -246,6 +278,7 @@ export default function EventModal({
             attendeeName,
             attendeeEmail,
             attendeePhone,
+            quantity,
           },
           {
             headers: { Authorization: `Bearer ${user.accessToken}` },
@@ -257,8 +290,11 @@ export default function EventModal({
 
         Alert.alert(
           '🎉 Spot Confirmed!',
-          `Your admission pass has been registered successfully.\n\nTicket Code: ${ticketCode}\n\nPresent this code or your QR pass at the entrance.`,
-          [{ text: 'Great!', onPress: onClose }]
+          `${quantity > 1 ? `${quantity} admission passes` : 'Your admission pass'} registered successfully.\n\nTicket Code: ${ticketCode}\n\nOpen My Tickets to view your QR pass at the entrance.`,
+          [
+            { text: 'View QR Pass', onPress: openMyTicketsWebView },
+            { text: 'Done', onPress: onClose },
+          ]
         );
       } catch (err: any) {
         console.error('Failed to claim free ticket:', err);
@@ -360,17 +396,49 @@ export default function EventModal({
                     </Text>
                   </View>
                 )}
-                {event.capacity ? (
+                {spotsRemaining !== null ? (
+                  <Text style={{ color: isSoldOut ? '#ef4444' : COLORS.secondaryLightGreyHex, fontSize: FONTSIZE.size_12, fontFamily: FONTFAMILY.poppins_regular }}>
+                    {isSoldOut ? 'Sold Out' : `${spotsRemaining} of ${event.capacity} spots left`}
+                  </Text>
+                ) : event.capacity ? (
                   <Text style={{ color: COLORS.secondaryLightGreyHex, fontSize: FONTSIZE.size_12, fontFamily: FONTFAMILY.poppins_regular }}>
                     Capacity: {event.capacity} seats
                   </Text>
                 ) : null}
               </View>
 
+              {/* Ticket Quantity Stepper */}
+              {!isSoldOut && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: COLORS.secondaryDarkGreyHex, borderWidth: 1, borderColor: COLORS.primaryGreyHex }}>
+                  <Text style={{ color: COLORS.primaryWhiteHex, fontFamily: FONTFAMILY.poppins_medium, fontSize: FONTSIZE.size_12 }}>
+                    Tickets
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                    <TouchableOpacity
+                      disabled={quantity <= 1}
+                      onPress={() => setQuantity(q => Math.max(1, q - 1))}
+                      style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: COLORS.primaryDarkGreyHex, alignItems: 'center', justifyContent: 'center', opacity: quantity <= 1 ? 0.4 : 1 }}
+                    >
+                      <Text style={{ color: COLORS.primaryWhiteHex, fontFamily: FONTFAMILY.poppins_bold, fontSize: FONTSIZE.size_14 }}>-</Text>
+                    </TouchableOpacity>
+                    <Text style={{ color: COLORS.primaryWhiteHex, fontFamily: FONTFAMILY.poppins_semibold, fontSize: FONTSIZE.size_14, minWidth: 18, textAlign: 'center' }}>
+                      {quantity}
+                    </Text>
+                    <TouchableOpacity
+                      disabled={quantity >= maxQuantity}
+                      onPress={() => setQuantity(q => Math.min(maxQuantity, q + 1))}
+                      style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: COLORS.primaryDarkGreyHex, alignItems: 'center', justifyContent: 'center', opacity: quantity >= maxQuantity ? 0.4 : 1 }}
+                    >
+                      <Text style={{ color: COLORS.primaryWhiteHex, fontFamily: FONTFAMILY.poppins_bold, fontSize: FONTSIZE.size_14 }}>+</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
               {/* ⚡ Actions */}
               <View style={styles.actions}>
                 <TouchableOpacity
-                  disabled={isBooking}
+                  disabled={isBooking || isSoldOut}
                   onPress={handleBookTicket}
                   style={{
                     backgroundColor: COLORS.primaryOrangeHex,
@@ -381,13 +449,18 @@ export default function EventModal({
                     justifyContent: 'center',
                     flex: 1,
                     marginRight: 8,
+                    opacity: isSoldOut ? 0.5 : 1,
                   }}
                 >
                   {isBooking ? (
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <Text style={{ color: '#fff', fontFamily: FONTFAMILY.poppins_semibold, fontSize: FONTSIZE.size_12 }}>
-                      {isPaid ? `🎟 Book Ticket (${currencySymbol}${displayPrice})` : '🎟 Get Free Pass'}
+                      {isSoldOut
+                        ? 'Sold Out'
+                        : isPaid
+                        ? `🎟 Book ${quantity > 1 ? `${quantity} ` : ''}Ticket${quantity > 1 ? 's' : ''} (${currencySymbol}${totalDisplayPrice})`
+                        : `🎟 Get ${quantity > 1 ? `${quantity} ` : ''}Free Pass${quantity > 1 ? 'es' : ''}`}
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -410,6 +483,25 @@ export default function EventModal({
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {user?.accessToken && (
+                <TouchableOpacity
+                  onPress={openMyTicketsWebView}
+                  style={{
+                    marginTop: 8,
+                    paddingVertical: 10,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: COLORS.primaryGreyHex,
+                    backgroundColor: COLORS.secondaryDarkGreyHex,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={{ color: COLORS.primaryWhiteHex, fontFamily: FONTFAMILY.poppins_medium, fontSize: FONTSIZE.size_12 }}>
+                    View My Tickets / QR Pass
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               {event.registrationLink && (
                 <TouchableOpacity
