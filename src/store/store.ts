@@ -7,6 +7,20 @@ import requests from '../services/requests';
 
 type ThemePreference = 'light' | 'dark' | 'system';
 
+interface OnboardingBookSeed {
+  bookId: string;
+  title: string;
+  photo?: string;
+}
+
+interface OnboardingData {
+  vibes: string[];
+  seededBooks: OnboardingBookSeed[];
+  goal: { goal: number; goalType: 'books' | 'pages' } | null;
+  reminderPreset: { hour: number; minute: number; label: string } | null;
+  hasCompletedInteractiveOnboarding: boolean;
+}
+
 interface StoreState {
   user: string | null;
   isAuthenticated: boolean;
@@ -31,6 +45,7 @@ interface StoreState {
   lastReadDate: string | null;
   reminderSetupShown: boolean;
   preferredReminderTime: string | null;
+  onboardingData: OnboardingData;
 
   login: (userData: any) => Promise<void>;
   logout: () => void;
@@ -59,6 +74,12 @@ interface StoreState {
   setLastReadDate: (date: string) => void;
   setReminderSetupShown: (shown: boolean) => void;
   setPreferredReminderTime: (time: string | null) => void;
+  setOnboardingVibes: (vibes: string[]) => void;
+  setOnboardingSeededBooks: (books: OnboardingBookSeed[]) => void;
+  setOnboardingGoal: (goal: { goal: number; goalType: 'books' | 'pages' } | null) => void;
+  setOnboardingReminderPreset: (preset: { hour: number; minute: number; label: string } | null) => void;
+  setHasCompletedInteractiveOnboarding: (completed: boolean) => void;
+  clearOnboardingData: () => void;
 }
 
 export const useStore = create<StoreState>()(
@@ -87,6 +108,13 @@ export const useStore = create<StoreState>()(
         lastReadDate: null,
         reminderSetupShown: false,
         preferredReminderTime: null,
+        onboardingData: {
+          vibes: [],
+          seededBooks: [],
+          goal: null,
+          reminderPreset: null,
+          hasCompletedInteractiveOnboarding: false,
+        },
         
         login: async (userData) => {
           await set({
@@ -373,6 +401,40 @@ export const useStore = create<StoreState>()(
           },
           setPreferredReminderTime: (time: string | null) => {
             set({ preferredReminderTime: time });
+          },
+          setOnboardingVibes: (vibes: string[]) => {
+            set((state) => ({
+              onboardingData: { ...state.onboardingData, vibes },
+            }));
+          },
+          setOnboardingSeededBooks: (seededBooks: OnboardingBookSeed[]) => {
+            set((state) => ({
+              onboardingData: { ...state.onboardingData, seededBooks },
+            }));
+          },
+          setOnboardingGoal: (goal: { goal: number; goalType: 'books' | 'pages' } | null) => {
+            set((state) => ({
+              onboardingData: { ...state.onboardingData, goal },
+            }));
+          },
+          setOnboardingReminderPreset: (reminderPreset: { hour: number; minute: number; label: string } | null) => {
+            set((state) => ({
+              onboardingData: { ...state.onboardingData, reminderPreset },
+            }));
+          },
+          setHasCompletedInteractiveOnboarding: (hasCompletedInteractiveOnboarding: boolean) => {
+            set((state) => ({
+              onboardingData: { ...state.onboardingData, hasCompletedInteractiveOnboarding },
+            }));
+          },
+          clearOnboardingData: () => {
+            set((state) => ({
+              onboardingData: {
+                ...state.onboardingData,
+                goal: null,
+                reminderPreset: null,
+              },
+            }));
           },
       }),
       {

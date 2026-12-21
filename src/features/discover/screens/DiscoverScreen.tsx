@@ -38,6 +38,7 @@ import HotRecommendations from '../components/HotRecommendations';
 import CulturalRecommendations from '../components/CulturalRecommendations';
 import PersonalisedRecommendations from '../components/PersonalisedRecommendations';
 import SimilarToYourReads from '../components/SimilarToYourReads';
+import ForYouRecommendations from '../components/ForYouRecommendations';
 import AIRecommendationsSection from '../components/AIRecommendationsSection';
 import MerchShopBanner from '../../../components/MerchShopBanner';
 import FilteredRecommendationsModal from '../components/FilteredRecommendationsModal';
@@ -276,6 +277,9 @@ const DiscoverScreen = ({ navigation }) => {
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* For You — blended taste/history + popular picks */}
+        <ForYouRecommendations />
 
         {/* Personalised Recommendations — social circle picks */}
         <PersonalisedRecommendations />

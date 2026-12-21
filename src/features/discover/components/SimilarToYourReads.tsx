@@ -22,6 +22,7 @@ import { convertHttpToHttps } from '../../../utils/convertHttpToHttps';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAnalytics } from '../../../utils/analytics';
+import { useStore } from '../../../store/store';
 
 interface SimilarItem {
   workId: string;
@@ -90,6 +91,7 @@ const SimilarToYourReads = () => {
 
   const navigation = useNavigation<any>();
   const analytics = useAnalytics();
+  const onboardingVibes = useStore((s: any) => s.onboardingData?.vibes || []);
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
@@ -145,10 +147,18 @@ const SimilarToYourReads = () => {
           setIsColdStart(false);
         } else {
           setIsColdStart(true);
+          const preselected = VIBES.find((v) => v.id === onboardingVibes[0]);
+          if (preselected) {
+            fetchVibeBooks(preselected);
+          }
         }
       } catch (error) {
         // In case of error (e.g. 0 ratings), treat as cold start
         setIsColdStart(true);
+        const preselected = VIBES.find((v) => v.id === onboardingVibes[0]);
+        if (preselected) {
+          fetchVibeBooks(preselected);
+        }
       } finally {
         setLoading(false);
       }

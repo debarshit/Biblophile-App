@@ -44,13 +44,20 @@ const SIGNUP_INPUTS = [
     'signupPassCnf',
 ] as const;
 
-const SignupLogin: React.FC = ({ navigation }: any) => {
+const SignupLogin: React.FC = ({ navigation, route }: any) => {
     const login = useStore((state: any) => state.login);
+    const onboardingData = useStore((state: any) => state.onboardingData);
+    const setReminderSetupShown = useStore((state: any) => state.setReminderSetupShown);
+    const setPreferredReminderTime = useStore((state: any) => state.setPreferredReminderTime);
+    const clearOnboardingData = useStore((state: any) => state.clearOnboardingData);
     const analytics = useAnalytics();
     const { COLORS } = useTheme();
     const styles = useMemo(() => createStyles(COLORS), [COLORS]);
 
-    const [isRegistration, setIsRegistration] = useState<boolean>(false);
+    const [isRegistration, setIsRegistration] = useState<boolean>(
+        route?.params?.initialMode === 'login' ? false : (route?.params?.fromOnboarding ?? true),
+    );
+    const [usernameEdited, setUsernameEdited] = useState(false);
     const [passwordVisible, setPasswordVisible] = useState<boolean>(false);
     const [focusedInput, setFocusedInput] = useState<string>('');
     const [mascotEmotion, setMascotEmotion] = useState<string>('welcome');
@@ -97,24 +104,65 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
     const isLastInput =
         activeInputList.indexOf(focusedInput as any) >= activeInputList.length - 1;
 
-    const handleNotificationPermission = async (userData: any) => {
+    const handleNotificationPermission = async (userData: any, isNewSignup = false) => {
         try {
             // Use the notification service's permission flow
             const result = await notificationService.requestPermissions('general');
             const token = result.success ? notificationService.getPushToken() : null;
-            completeLogin(userData, token);
+            completeLogin(userData, token, isNewSignup);
         } catch {
-            completeLogin(userData, null);
+            completeLogin(userData, null, isNewSignup);
         }
     };
 
-     // Complete login process
-    const completeLogin = async (userData: any, notificationToken: string | null) => {
+    const flushOnboardingData = async (userData: any) => {
+        const token = userData?.accessToken;
+        if (!token || !onboardingData) return;
+
+        try {
+            const tasks: Promise<any>[] = [];
+
+            if (onboardingData.goal) {
+                tasks.push(
+                    instance.post(
+                        requests.submitGoal,
+                        { goal: onboardingData.goal.goal, goalType: onboardingData.goal.goalType },
+                        { headers: { Authorization: `Bearer ${token}` } },
+                    ),
+                );
+            }
+
+            if (tasks.length > 0) {
+                await Promise.allSettled(tasks);
+            }
+
+            if (onboardingData.reminderPreset) {
+                const { hour, minute } = onboardingData.reminderPreset;
+                await notificationService.schedulePreferredReminder(hour, minute);
+                const formatted = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+                setPreferredReminderTime(formatted);
+                setReminderSetupShown(true);
+            }
+
+            clearOnboardingData();
+        } catch (err) {
+            console.warn('[SignupLogin] Failed to flush onboarding data:', err);
+        }
+    };
+
+    // Complete login process
+    const completeLogin = async (userData: any, notificationToken: string | null, isNewSignup = false) => {
         const newUser = {
             ...userData,
             notificationToken: notificationToken,
         };
-        
+
+        if (isNewSignup) {
+            await flushOnboardingData(newUser);
+        } else {
+            // Returning user logging in: don't overwrite their existing goal or reminder
+            clearOnboardingData();
+        }
         login(newUser);
 
         // Update notification token on server if we have one
@@ -212,8 +260,8 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
     };
 
     const handleSignup = async () => {
-        if (!signupName || !signupUserName || !signupEmail || !signupPass || !signupPassCnf || !source) {
-            alert('Please fill all the details!');
+        if (!signupName || !signupUserName || !signupEmail || !signupPass || !signupPassCnf) {
+            alert('Please fill your name, username, email, and password!');
             analytics.track('signup_failed', { error: 'Validation Error: Incomplete form' });
             return;
         }
@@ -243,7 +291,7 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                 email: signupEmail,
                 password: signupPass,
                 signupPassCnf,
-                source,
+                source: source || 'App Store',
                 newsletterOptIn,
                 userTimezone: localTimezone,
             };
@@ -297,11 +345,11 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
 
                 // If user hasn't configured reminders yet, prompt them with the reminder modal
                 // and finalize auto-login right after they pick a time (or skip)
-                if (!reminderSetupShown) {
+                if (!reminderSetupShown && !onboardingData?.reminderPreset) {
                     setPendingUserData(userData);
                     setShowReminderModal(true);
                 } else {
-                    await handleNotificationPermission(userData);
+                    await handleNotificationPermission(userData, true);
                     analytics.login('email');
                 }
             } else {
@@ -441,7 +489,18 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                                         onSubmitEditing={focusNext}
                                         blurOnSubmit={false}
                                         value={signupName}
-                                        onChangeText={setSignupName}
+                                        onChangeText={(text) => {
+                                            setSignupName(text);
+                                            if (!usernameEdited) {
+                                                const slug = text
+                                                    .toLowerCase()
+                                                    .replace(/[^a-z0-9]/g, '')
+                                                    .slice(0, 14);
+                                                if (slug) {
+                                                    setSignupUserName(slug);
+                                                }
+                                            }
+                                        }}
                                     />
                                     <FaIcon name="user" style={styles.icon} />
                                 </View>
@@ -460,7 +519,10 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                                         onSubmitEditing={focusNext}
                                         blurOnSubmit={false}
                                         value={signupUserName}
-                                        onChangeText={setSignupUserName}
+                                        onChangeText={(text) => {
+                                            setUsernameEdited(true);
+                                            setSignupUserName(text);
+                                        }}
                                     />
                                     <FaIcon name="user" style={styles.icon} />
                                 </View>
@@ -493,7 +555,7 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                                         style={styles.input}
                                         placeholder="Password"
                                         placeholderTextColor={COLORS.secondaryLightGreyHex}
-                                        secureTextEntry
+                                        secureTextEntry={!passwordVisible}
                                         autoCapitalize="none"
                                         returnKeyType="next"
                                         onFocus={() => handleFocus('signupPass')}
@@ -502,7 +564,11 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                                         value={signupPass}
                                         onChangeText={setSignupPass}
                                     />
-                                    <FaIcon name="lock" style={styles.icon} />
+                                    <EyeIcon
+                                        visible={passwordVisible}
+                                        onPress={() => setPasswordVisible(!passwordVisible)}
+                                        styles={styles}
+                                    />
                                 </View>
                             </View>
 
@@ -525,7 +591,7 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                                 </View>
                             </View>
 
-                            <Text style={styles.promptText}>How did you find us?</Text>
+                            <Text style={styles.promptText}>How did you find us? (Optional)</Text>
                             <View style={styles.inputBox}>
                                 <CustomPicker
                                     selectedValue={source}
@@ -602,7 +668,7 @@ const SignupLogin: React.FC = ({ navigation }: any) => {
                     if (pendingUserData) {
                         const userToLogin = pendingUserData;
                         setPendingUserData(null);
-                        await handleNotificationPermission(userToLogin);
+                        await handleNotificationPermission(userToLogin, true);
                         analytics.login('email');
                     }
                 }}

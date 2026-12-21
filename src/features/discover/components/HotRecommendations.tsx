@@ -60,7 +60,7 @@ const HotRecommendations = () => {
       onPress={() => {
         navigation.push('Details', {
           id: item.id,
-          type: 'ExternalBook',
+          type: item.workId ? 'Work' : 'ExternalBook',
         });
       }}
       key={item.id}

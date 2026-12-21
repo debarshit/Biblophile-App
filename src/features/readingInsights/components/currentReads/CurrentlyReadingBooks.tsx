@@ -5,6 +5,7 @@ import { COLORS, FONTFAMILY, FONTSIZE, SPACING } from '../../../../theme/theme';
 import BookItem from './BookItemComponent';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import { SafeText } from '../../../../components/safeText';
+import { useStore } from '../../../../store/store';
 
 interface CurrentlyReadingBooksProps {
   currentReads: any[];
@@ -34,8 +35,13 @@ const CurrentlyReadingBooks: React.FC<CurrentlyReadingBooksProps> = ({
   );
   const { COLORS } = useTheme();
   const styles = useMemo(() => createStyles(COLORS), [COLORS]);
+  const userDetails = useStore((s: any) => s.userDetails);
   const handlePress = () => {
-    Linking.openURL('https://biblophile.com/goodreads-import').catch((err) =>
+    const token = userDetails?.[0]?.accessToken;
+    const importUrl = token
+      ? `https://biblophile.com/goodreads-import?mode=app&token=${encodeURIComponent(token)}`
+      : 'https://biblophile.com/goodreads-import';
+    Linking.openURL(importUrl).catch((err) =>
       console.error('An error occurred while opening the URL', err)
     );
   };
