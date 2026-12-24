@@ -76,6 +76,25 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
     const [signupMessage, setSignupMessage] = useState({ text: '', color: COLORS.primaryBlackHex });
     const [isLoading, setIsLoading] = useState(false);
     const [newsletterOptIn, setNewsletterOptIn] = useState(true);
+    const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
+    const [otherGoalText, setOtherGoalText] = useState('');
+
+    const SIGNUP_GOAL_OPTIONS = [
+        'Start / get back into reading',
+        'Track & stay consistent',
+        'Discover new books',
+        'Read with friends',
+        'ARCs & giveaways',
+        'Rent or buy books',
+        'Read with Yomi',
+        'Other',
+    ];
+
+    const toggleGoal = (goal: string) => {
+        setSelectedGoals((prev) =>
+            prev.includes(goal) ? prev.filter((g) => g !== goal) : [...prev, goal]
+        );
+    };
     const [showReminderModal, setShowReminderModal] = useState(false);
     const [pendingUserData, setPendingUserData] = useState<any>(null);
 
@@ -293,6 +312,10 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                 signupPassCnf,
                 source: source || 'App Store',
                 newsletterOptIn,
+                ...(selectedGoals.length > 0 ? { signupGoals: selectedGoals } : {}),
+                ...(selectedGoals.includes('Other') && otherGoalText.trim()
+                    ? { signupGoalOther: otherGoalText.trim() }
+                    : {}),
                 userTimezone: localTimezone,
             };
             if (signupPhone) payload.phone = signupPhone;
@@ -597,6 +620,7 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                     selectedValue={source}
                                     onValueChange={setSource}
                                     options={[
+                                        { label: 'Yomi (Reader)', value: 'Yomi', icon: 'menu-book' },
                                         { label: 'Social Media', value: 'Social Media', icon: 'share' },
                                         { label: 'Friends/Word of Mouth', value: 'Word of Mouth', icon: 'people' },
                                         { label: 'Online Ads', value: 'Online Ads', icon: 'campaign' },
@@ -606,6 +630,38 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                         { label: 'Other', value: 'Other', icon: 'more-horiz' },
                                     ]}
                                 />
+                            </View>
+
+                            <View style={styles.goalsSection}>
+                                <Text style={styles.promptText}>What do you want Biblophile to help you with? (Optional)</Text>
+                                <View style={styles.chipsWrap}>
+                                    {SIGNUP_GOAL_OPTIONS.map((goal) => {
+                                        const isSelected = selectedGoals.includes(goal);
+                                        return (
+                                            <TouchableOpacity
+                                                key={goal}
+                                                onPress={() => toggleGoal(goal)}
+                                                style={[styles.goalChip, isSelected && styles.goalChipSelected]}
+                                            >
+                                                <Text style={[styles.goalChipText, isSelected && styles.goalChipTextSelected]}>
+                                                    {goal}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                                {selectedGoals.includes('Other') && (
+                                    <View style={[styles.inputBox, { marginTop: 10, marginBottom: 4 }]}>
+                                        <TextInput
+                                            style={styles.input}
+                                            placeholder="Tell us what you're looking for (optional)"
+                                            placeholderTextColor={COLORS.secondaryLightGreyHex}
+                                            value={otherGoalText}
+                                            onChangeText={setOtherGoalText}
+                                            maxLength={255}
+                                        />
+                                    </View>
+                                )}
                             </View>
 
                             <View style={styles.newsletterContainer}>
@@ -799,6 +855,36 @@ const createStyles = (COLORS: any) =>
             color: COLORS.primaryWhiteHex,
             fontSize: FONTSIZE.size_14,
             flex: 1,
+        },
+        goalsSection: {
+            width: 300,
+            marginBottom: 14,
+        },
+        chipsWrap: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 8,
+        },
+        goalChip: {
+            paddingHorizontal: 12,
+            paddingVertical: 7,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderColor: 'rgba(255, 255, 255, 0.25)',
+            backgroundColor: COLORS.secondaryDarkGreyHex,
+        },
+        goalChipSelected: {
+            backgroundColor: COLORS.primaryOrangeHex,
+            borderColor: COLORS.primaryOrangeHex,
+        },
+        goalChipText: {
+            color: COLORS.secondaryLightGreyHex,
+            fontSize: FONTSIZE.size_12,
+        },
+        goalChipTextSelected: {
+            color: COLORS.primaryWhiteHex,
+            fontWeight: '600',
         },
     });
 
