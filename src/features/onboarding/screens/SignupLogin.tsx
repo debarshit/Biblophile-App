@@ -57,7 +57,6 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
     const [isRegistration, setIsRegistration] = useState<boolean>(
         route?.params?.initialMode === 'login' ? false : (route?.params?.fromOnboarding ?? true),
     );
-    const [usernameEdited, setUsernameEdited] = useState(false);
     const [passwordVisible, setPasswordVisible] = useState<boolean>(false);
     const [focusedInput, setFocusedInput] = useState<string>('');
     const [mascotEmotion, setMascotEmotion] = useState<string>('welcome');
@@ -220,6 +219,9 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
     const toggleRegistration = () => {
         const nextMode = !isRegistration;
         setIsRegistration(nextMode);
+        setSignupStep(1);
+        setLoginMessage({ text: '', color: COLORS.primaryBlackHex });
+        setSignupMessage({ text: '', color: COLORS.primaryBlackHex });
         analytics.track('auth_mode_switched', { isRegistration: nextMode });
     };
 
@@ -280,45 +282,47 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
     };
 
     const handleSignupNextStep = () => {
-        if (!signupName || !signupUserName || !signupEmail || !signupPass || !signupPassCnf) {
-            alert('Please fill your name, username, email, and password!');
+        if (!signupName.trim() || !signupUserName.trim() || !signupEmail.trim() || !signupPass || !signupPassCnf) {
+            setSignupMessage({ text: 'Please fill your name, username, email, and password.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: 'Validation Error: Incomplete form' });
             return;
         }
         if (!validateEmail(signupEmail)) {
-            alert('Invalid email format!');
+            setSignupMessage({ text: 'Please enter a valid email address.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: 'Validation Error: Invalid email' });
             return;
         }
         if (signupPass !== signupPassCnf) {
-            alert('Passwords do not match!');
+            setSignupMessage({ text: 'Passwords do not match.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: "Validation Error: Passwords don't match" });
             return;
         }
+        setSignupMessage({ text: '', color: COLORS.primaryBlackHex });
         setSignupStep(2);
     };
 
     const handleSignup = async () => {
-        if (!signupName || !signupUserName || !signupEmail || !signupPass || !signupPassCnf) {
-            alert('Please fill your name, username, email, and password!');
+        if (!signupName.trim() || !signupUserName.trim() || !signupEmail.trim() || !signupPass || !signupPassCnf) {
+            setSignupMessage({ text: 'Please fill your name, username, email, and password.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: 'Validation Error: Incomplete form' });
             return;
         }
         if (!validateEmail(signupEmail)) {
-            alert('Invalid email format!');
+            setSignupMessage({ text: 'Please enter a valid email address.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: 'Validation Error: Invalid email' });
             return;
         }
         if (signupPhone && !validatePhone(signupPhone)) {
-            alert('Invalid phone number format!');
+            setSignupMessage({ text: 'Please enter a valid phone number.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: 'Validation Error: Invalid phone number' });
             return;
         }
         if (signupPass !== signupPassCnf) {
-            alert("Passwords don't match");
+            setSignupMessage({ text: 'Passwords do not match.', color: COLORS.primaryRedHex });
             analytics.track('signup_failed', { error: "Validation Error: Passwords don't match" });
             return;
         }
+        setSignupMessage({ text: '', color: COLORS.primaryBlackHex });
 
         setIsLoading(true);
         analytics.track('signup_initiated');
@@ -450,9 +454,14 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                         <View style={styles.formContainer}>
                             <Mascot emotion={mascotEmotion} />
                             <Text style={styles.title}>Login</Text>
-                            <Text style={[styles.statusMessage, { color: loginMessage.color }]}>
-                                {loginMessage.text}
-                            </Text>
+                            <Text style={styles.subtitle}>Welcome back, reader</Text>
+                            {!!loginMessage.text && (
+                                <View style={styles.errorBanner}>
+                                    <Text style={[styles.statusMessage, { color: loginMessage.color }]}>
+                                        {loginMessage.text}
+                                    </Text>
+                                </View>
+                            )}
 
                             <View style={styles.inputBox}>
                                 <View style={[styles.inputWrapper, focusedInput === 'loginEmail' && styles.highlightedInput]}>
@@ -514,11 +523,28 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                         /* ===== SIGN UP ===== */
                         <View style={styles.formContainer}>
                             <Mascot emotion={mascotEmotion} />
-                            <Text style={styles.title}>Sign up</Text>
-                            <Text style={styles.stepIndicatorText}>Step {signupStep} of 2</Text>
-                            <Text style={[styles.statusMessage, { color: signupMessage.color }]}>
-                                {signupMessage.text}
+                            <View style={styles.progressBarTrack}>
+                                <View style={[styles.progressBarSegment, styles.progressBarActive]} />
+                                <View
+                                    style={[
+                                        styles.progressBarSegment,
+                                        signupStep === 2 && styles.progressBarActive,
+                                    ]}
+                                />
+                            </View>
+                            <Text style={styles.title}>Create account</Text>
+                            <Text style={styles.subtitle}>
+                                {signupStep === 1
+                                    ? 'Start your reading journey'
+                                    : 'Tailor Biblophile to your reading'}
                             </Text>
+                            {!!signupMessage.text && (
+                                <View style={styles.errorBanner}>
+                                    <Text style={[styles.statusMessage, { color: signupMessage.color }]}>
+                                        {signupMessage.text}
+                                    </Text>
+                                </View>
+                            )}
 
                             {signupStep === 1 ? (
                                 <>
@@ -535,18 +561,7 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                         onSubmitEditing={focusNext}
                                         blurOnSubmit={false}
                                         value={signupName}
-                                        onChangeText={(text) => {
-                                            setSignupName(text);
-                                            if (!usernameEdited) {
-                                                const slug = text
-                                                    .toLowerCase()
-                                                    .replace(/[^a-z0-9]/g, '')
-                                                    .slice(0, 14);
-                                                if (slug) {
-                                                    setSignupUserName(slug);
-                                                }
-                                            }
-                                        }}
+                                        onChangeText={setSignupName}
                                     />
                                     <FaIcon name="user" style={styles.icon} />
                                 </View>
@@ -565,10 +580,7 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                         onSubmitEditing={focusNext}
                                         blurOnSubmit={false}
                                         value={signupUserName}
-                                        onChangeText={(text) => {
-                                            setUsernameEdited(true);
-                                            setSignupUserName(text);
-                                        }}
+                                        onChangeText={setSignupUserName}
                                     />
                                     <FaIcon name="user" style={styles.icon} />
                                 </View>
@@ -739,15 +751,23 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                         </View>
                     )}
 
-                    <Text style={styles.agreementMessageText}>By continuing you agree to our</Text>
-                    <View style={styles.agreementTextContainer}>
-                        <TouchableOpacity onPress={() => openWebView('https://biblophile.com/policies/terms-of-service.php')}>
-                            <SafeText style={styles.agreementText}>Terms of service</SafeText>
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => openWebView('https://biblophile.com/policies/privacy-policy.php')}>
-                            <SafeText style={styles.agreementText}>Privacy policy</SafeText>
-                        </TouchableOpacity>
-                    </View>
+                    <Text style={styles.agreementFooterText}>
+                        By continuing, you agree to our{' '}
+                        <SafeText
+                            style={styles.agreementFooterLink}
+                            onPress={() => openWebView('https://biblophile.com/policies/terms-of-service.php')}
+                        >
+                            Terms of Service
+                        </SafeText>
+                        {' '}and{' '}
+                        <SafeText
+                            style={styles.agreementFooterLink}
+                            onPress={() => openWebView('https://biblophile.com/policies/privacy-policy.php')}
+                        >
+                            Privacy Policy
+                        </SafeText>
+                        .
+                    </Text>
                 </View>
             </KeyboardAwareScrollView>
 
@@ -787,67 +807,105 @@ const createStyles = (COLORS: any) =>
             flex: 1,
             justifyContent: 'center',
             alignItems: 'center',
-            paddingHorizontal: 20,
+            paddingHorizontal: 24,
+            paddingVertical: 24,
             backgroundColor: COLORS.primaryBlackHex,
         },
         formContainer: {
             width: '100%',
+            maxWidth: 420,
             alignItems: 'center',
         },
+        progressBarTrack: {
+            flexDirection: 'row',
+            width: '100%',
+            gap: 8,
+            marginBottom: 16,
+        },
+        progressBarSegment: {
+            flex: 1,
+            height: 4,
+            borderRadius: 4,
+            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        },
+        progressBarActive: {
+            backgroundColor: COLORS.primaryOrangeHex,
+        },
+        errorBanner: {
+            width: '100%',
+            backgroundColor: 'rgba(220, 53, 53, 0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(220, 53, 53, 0.35)',
+            borderRadius: 12,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            marginBottom: 14,
+        },
         statusMessage: {
-            marginBottom: 10,
+            fontSize: FONTSIZE.size_12,
             textAlign: 'center',
         },
         title: {
-            fontSize: 24,
-            fontWeight: 'bold',
+            fontSize: 28,
+            fontWeight: '700',
             marginTop: 0,
-            marginBottom: 20,
+            marginBottom: 4,
             textAlign: 'center',
+            color: COLORS.primaryWhiteHex,
+        },
+        subtitle: {
+            fontSize: FONTSIZE.size_14,
             color: COLORS.secondaryLightGreyHex,
+            textAlign: 'center',
+            marginBottom: 20,
         },
         inputBox: {
-            marginBottom: 10,
-            width: 300,
+            marginBottom: 14,
+            width: '100%',
         },
         inputWrapper: {
             flexDirection: 'row-reverse',
             alignItems: 'center',
-            borderWidth: 1,
+            borderWidth: 1.5,
             backgroundColor: COLORS.secondaryDarkGreyHex,
-            borderColor: COLORS.primaryLightGreyHex,
-            borderRadius: 5,
-            paddingHorizontal: 10,
+            borderColor: 'rgba(255, 255, 255, 0.16)',
+            borderRadius: 14,
+            paddingHorizontal: 14,
+            height: 52,
         },
         input: {
             flex: 1,
-            height: 40,
+            height: '100%',
             paddingHorizontal: 10,
+            fontSize: FONTSIZE.size_14,
             color: COLORS.primaryWhiteHex,
         },
         highlightedInput: {
             borderColor: COLORS.primaryOrangeHex,
-            borderWidth: 2,
+            borderWidth: 1.5,
         },
         icon: {
-            fontSize: 20,
-            marginLeft: 10,
+            fontSize: 18,
+            marginLeft: 6,
             color: COLORS.primaryOrangeHex,
         },
         eyeIcon: {
-            marginLeft: 7,
+            marginLeft: 6,
         },
         button: {
             backgroundColor: COLORS.primaryOrangeHex,
-            paddingVertical: 10,
+            height: 52,
+            justifyContent: 'center',
+            alignItems: 'center',
             paddingHorizontal: 20,
-            borderRadius: 5,
-            marginTop: 10,
-            width: 300,
+            borderRadius: 26,
+            marginTop: 8,
+            width: '100%',
         },
         buttonText: {
             color: COLORS.primaryWhiteHex,
-            fontSize: 18,
+            fontSize: FONTSIZE.size_16,
+            fontWeight: '700',
             textAlign: 'center',
         },
         registerLink: {
@@ -856,66 +914,69 @@ const createStyles = (COLORS: any) =>
         },
         switchText: {
             color: COLORS.secondaryLightGreyHex,
+            fontSize: FONTSIZE.size_14,
         },
         linkText: {
             color: COLORS.primaryOrangeHex,
+            fontWeight: '600',
             textDecorationLine: 'underline',
         },
         forgotText: {
             color: COLORS.primaryOrangeHex,
+            fontSize: FONTSIZE.size_14,
             textDecorationLine: 'underline',
             alignSelf: 'flex-end',
+            marginBottom: 8,
         },
-        agreementMessageText: {
+        agreementFooterText: {
             marginTop: 20,
+            fontSize: FONTSIZE.size_12,
+            lineHeight: 18,
             color: COLORS.primaryLightGreyHex,
+            textAlign: 'center',
+            maxWidth: 340,
         },
-        agreementTextContainer: {
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            padding: 10,
-        },
-        agreementText: {
+        agreementFooterLink: {
             color: COLORS.secondaryLightGreyHex,
             textDecorationLine: 'underline',
-            margin: 10,
         },
         promptText: {
             fontSize: FONTSIZE.size_14,
+            fontWeight: '600',
             marginBottom: SPACING.space_10,
-            textAlign: 'center',
+            textAlign: 'left',
             color: COLORS.primaryWhiteHex,
         },
         newsletterContainer: {
-            width: 300,
-            marginBottom: 10,
+            width: '100%',
+            marginBottom: 14,
         },
         checkboxRow: {
             flexDirection: 'row',
             alignItems: 'center',
         },
         newsletterText: {
-            marginLeft: 8,
+            marginLeft: 10,
             color: COLORS.primaryWhiteHex,
             fontSize: FONTSIZE.size_14,
             flex: 1,
         },
         goalsSection: {
-            width: 300,
-            marginBottom: 14,
+            width: '100%',
+            marginBottom: 16,
         },
         chipsWrap: {
             flexDirection: 'row',
             flexWrap: 'wrap',
-            justifyContent: 'center',
+            justifyContent: 'flex-start',
             gap: 8,
         },
         goalChip: {
-            paddingHorizontal: 12,
-            paddingVertical: 7,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
             borderRadius: 20,
             borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.25)',
+            borderColor: 'rgba(255, 255, 255, 0.2)',
             backgroundColor: COLORS.secondaryDarkGreyHex,
         },
         goalChipSelected: {
@@ -930,24 +991,19 @@ const createStyles = (COLORS: any) =>
             color: COLORS.primaryWhiteHex,
             fontWeight: '600',
         },
-        stepIndicatorText: {
-            color: COLORS.secondaryLightGreyHex,
-            fontSize: FONTSIZE.size_12,
-            marginBottom: 8,
-        },
         stepActionsRow: {
             flexDirection: 'row',
             alignItems: 'center',
-            width: 300,
-            gap: 10,
-            marginTop: 10,
+            width: '100%',
+            gap: 12,
+            marginTop: 8,
         },
         backButton: {
-            height: 45,
-            paddingHorizontal: 20,
-            borderRadius: 40,
-            borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.3)',
+            height: 52,
+            paddingHorizontal: 22,
+            borderRadius: 26,
+            borderWidth: 1.5,
+            borderColor: 'rgba(255, 255, 255, 0.25)',
             justifyContent: 'center',
             alignItems: 'center',
         },
