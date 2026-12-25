@@ -78,6 +78,7 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
     const [newsletterOptIn, setNewsletterOptIn] = useState(true);
     const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
     const [otherGoalText, setOtherGoalText] = useState('');
+    const [signupStep, setSignupStep] = useState<1 | 2>(1);
 
     const SIGNUP_GOAL_OPTIONS = [
         'Start / get back into reading',
@@ -276,6 +277,25 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
         } finally {
             setIsLoading(false);
         }
+    };
+
+    const handleSignupNextStep = () => {
+        if (!signupName || !signupUserName || !signupEmail || !signupPass || !signupPassCnf) {
+            alert('Please fill your name, username, email, and password!');
+            analytics.track('signup_failed', { error: 'Validation Error: Incomplete form' });
+            return;
+        }
+        if (!validateEmail(signupEmail)) {
+            alert('Invalid email format!');
+            analytics.track('signup_failed', { error: 'Validation Error: Invalid email' });
+            return;
+        }
+        if (signupPass !== signupPassCnf) {
+            alert('Passwords do not match!');
+            analytics.track('signup_failed', { error: "Validation Error: Passwords don't match" });
+            return;
+        }
+        setSignupStep(2);
     };
 
     const handleSignup = async () => {
@@ -495,10 +515,13 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                         <View style={styles.formContainer}>
                             <Mascot emotion={mascotEmotion} />
                             <Text style={styles.title}>Sign up</Text>
+                            <Text style={styles.stepIndicatorText}>Step {signupStep} of 2</Text>
                             <Text style={[styles.statusMessage, { color: signupMessage.color }]}>
                                 {signupMessage.text}
                             </Text>
 
+                            {signupStep === 1 ? (
+                                <>
                             <View style={styles.inputBox}>
                                 <View style={[styles.inputWrapper, focusedInput === 'signupName' && styles.highlightedInput]}>
                                     <TextInput
@@ -614,6 +637,12 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                 </View>
                             </View>
 
+                            <TouchableOpacity onPress={handleSignupNextStep} style={styles.button}>
+                                <Text style={styles.buttonText}>Continue</Text>
+                            </TouchableOpacity>
+                                </>
+                            ) : (
+                                <>
                             <Text style={styles.promptText}>How did you find us? (Optional)</Text>
                             <View style={styles.inputBox}>
                                 <CustomPicker
@@ -680,11 +709,26 @@ const SignupLogin: React.FC = ({ navigation, route }: any) => {
                                 </TouchableOpacity>
                             </View>
 
-                            <TouchableOpacity onPress={handleSignup} style={styles.button} disabled={isLoading}>
-                                {isLoading
-                                    ? <ActivityIndicator size="small" color={COLORS.primaryWhiteHex} />
-                                    : <Text style={styles.buttonText}>Signup</Text>}
-                            </TouchableOpacity>
+                            <View style={styles.stepActionsRow}>
+                                <TouchableOpacity
+                                    onPress={() => setSignupStep(1)}
+                                    style={styles.backButton}
+                                    disabled={isLoading}
+                                >
+                                    <Text style={styles.backButtonText}>Back</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    onPress={handleSignup}
+                                    style={[styles.button, { flex: 1, width: undefined, marginTop: 0 }]}
+                                    disabled={isLoading}
+                                >
+                                    {isLoading
+                                        ? <ActivityIndicator size="small" color={COLORS.primaryWhiteHex} />
+                                        : <Text style={styles.buttonText}>Signup</Text>}
+                                </TouchableOpacity>
+                            </View>
+                                </>
+                            )}
 
                             <View style={styles.registerLink}>
                                 <Text style={styles.switchText}>
@@ -884,6 +928,32 @@ const createStyles = (COLORS: any) =>
         },
         goalChipTextSelected: {
             color: COLORS.primaryWhiteHex,
+            fontWeight: '600',
+        },
+        stepIndicatorText: {
+            color: COLORS.secondaryLightGreyHex,
+            fontSize: FONTSIZE.size_12,
+            marginBottom: 8,
+        },
+        stepActionsRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            width: 300,
+            gap: 10,
+            marginTop: 10,
+        },
+        backButton: {
+            height: 45,
+            paddingHorizontal: 20,
+            borderRadius: 40,
+            borderWidth: 1,
+            borderColor: 'rgba(255, 255, 255, 0.3)',
+            justifyContent: 'center',
+            alignItems: 'center',
+        },
+        backButtonText: {
+            color: COLORS.primaryWhiteHex,
+            fontSize: FONTSIZE.size_14,
             fontWeight: '600',
         },
     });
